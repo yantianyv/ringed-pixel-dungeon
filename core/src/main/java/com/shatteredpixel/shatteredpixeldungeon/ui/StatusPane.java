@@ -214,7 +214,8 @@ public class StatusPane extends Component {
         if (large) {
             bg.size(160 + 64, bg.height); // Width for combined bars
         } else {
-            bg.size(width + 25, bg.height);
+            //30px 英雄区 + 50px 生命条 + 25px 饥饿条及边框
+            bg.size(114, bg.height);
         }
 
         avatar.x = bg.x - avatar.width / 2f + 15;
