@@ -246,10 +246,21 @@ public class ItemSprite extends MovieClip {
 		return this;
 	}
 
-	public void frame( int image ){
-		frame( ItemSpriteSheet.film.get( image ));
+	private boolean ringedTex = false;
 
-		float height = ItemSpriteSheet.film.height( image );
+	public void frame( int image ){
+		//Ringed 自定义物品（索引 ≥1000）渲染自独立贴图 items_ringed.png
+		boolean ringed = image >= 1000;
+		if (ringed != ringedTex) {
+			texture( ringed ? Assets.Sprites.ITEMS_RINGED : Assets.Sprites.ITEMS );
+			ringedTex = ringed;
+		}
+		TextureFilm film = ringed ? ItemSpriteSheet.ringedFilm : ItemSpriteSheet.film;
+		int index = ringed ? image - 1000 : image;
+
+		frame( film.get( index ));
+
+		float height = film.height( index );
 		//adds extra raise to very short items, so they are visible
 		if (height < 8f){
 			perspectiveRaise =  (5 + 8 - height) / 16f;
@@ -385,7 +396,13 @@ public class ItemSprite extends MovieClip {
 	}
 
 	public static int pick( int index, int x, int y ) {
-		SmartTexture tx = TextureCache.get( Assets.Sprites.ITEMS );
+		SmartTexture tx;
+		if (index >= 1000) {
+			index -= 1000;
+			tx = TextureCache.get( Assets.Sprites.ITEMS_RINGED );
+		} else {
+			tx = TextureCache.get( Assets.Sprites.ITEMS );
+		}
 		int rows = tx.width / SIZE;
 		int row = index / rows;
 		int col = index % rows;

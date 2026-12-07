@@ -255,8 +255,14 @@ public class ItemSlot extends Button {
 		if (item.icon != -1 && !hideIcon && (item.isIdentified() || (item instanceof Ring && ((Ring) item).isKnown()))){
 			extra.text( null );
 
-			itemIcon = new Image(Assets.Sprites.ITEM_ICONS);
-			itemIcon.frame(ItemSpriteSheet.Icons.film.get(item.icon));
+			//Ringed 自定义图标（索引 ≥1000）渲染自独立贴图 item_icons_ringed.png
+			if (item.icon >= 1000) {
+				itemIcon = new Image(Assets.Sprites.ITEM_ICONS_RINGED);
+				itemIcon.frame(ItemSpriteSheet.Icons.ringedFilm.get(item.icon - 1000));
+			} else {
+				itemIcon = new Image(Assets.Sprites.ITEM_ICONS);
+				itemIcon.frame(ItemSpriteSheet.Icons.film.get(item.icon));
+			}
 			add(itemIcon);
 
 		} else if (item instanceof Weapon || item instanceof Armor) {

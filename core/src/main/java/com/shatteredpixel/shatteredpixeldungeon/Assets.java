@@ -120,6 +120,7 @@ public class Assets {
         public static final String SCENES = "messages/scenes/scenes";
         public static final String UI = "messages/ui/ui";
         public static final String WINDOWS = "messages/windows/windows";
+        public static final String RINGED = "messages/ringed/ringed";
     }
 
     public static class Music {
@@ -269,6 +270,7 @@ public class Assets {
         public static final String ITEMS = "sprites/items.png";
         public static final String ITEMS_RINGED = "sprites/items_ringed.png";
         public static final String ITEM_ICONS = "sprites/item_icons.png";
+        public static final String ITEM_ICONS_RINGED = "sprites/item_icons_ringed.png";
 
         public static final String WARRIOR = "sprites/warrior.png";
         public static final String MAGE = "sprites/mage.png";

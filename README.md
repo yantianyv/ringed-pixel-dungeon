@@ -1,4 +1,8 @@
-# Shattered Pixel Dungeon
+# Ringed Pixel Dungeon
+
+Ringed Pixel Dungeon（环隙像素地牢）是基于 [Shattered Pixel Dungeon](https://shatteredpixel.com/shatteredpd/) 的中文优先魔改版：骇客职业、新专精、新戒指、升天挑战等自创内容。
+
+Copyright (C) 2025 yantianyv. 基于 [Shattered Pixel Dungeon](https://github.com/00-Evan/shattered-pixel-dungeon)（Copyright (C) 2014-2026 Evan Debenham）与 [Pixel Dungeon](https://github.com/00-Evan/pixel-dungeon-gradle)（Copyright (C) 2012-2015 Oleg Dolya）修改，三者均以 GPL-3.0 发布，见 `LICENSE.txt`。
 
 [Shattered Pixel Dungeon](https://shatteredpixel.com/shatteredpd/) is an open-source traditional roguelike dungeon crawler with randomized levels and enemies, and hundreds of items to collect and use. It's based on the [source code of Pixel Dungeon](https://github.com/00-Evan/pixel-dungeon-gradle), by [Watabou](https://watabou.itch.io/).
 

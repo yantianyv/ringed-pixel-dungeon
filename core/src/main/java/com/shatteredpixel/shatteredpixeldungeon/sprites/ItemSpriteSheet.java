@@ -29,6 +29,21 @@ public class ItemSpriteSheet {
     public static final int SIZE = 16;
 
     public static TextureFilm film = new TextureFilm(Assets.Sprites.ITEMS, SIZE, SIZE);
+    //Ringed 自定义物品：索引 ≥1000 时 ItemSprite 改用 items_ringed.png，帧索引减 1000 落位
+    public static TextureFilm ringedFilm = new TextureFilm(Assets.Sprites.ITEMS_RINGED, SIZE, SIZE);
+
+    private static void assignRingedItemRect(int item, int width, int height) {
+        int x = (item - 1000) * SIZE;
+        int y = 0;
+        ringedFilm.add(item, x, y, x + width, y + height);
+    }
+
+    //半格戒指（8×10）：右半格居中放置，与 vanilla half_assignItemRect 的 8 宽一致
+    private static void assignRingedHalfRect(int item, int height) {
+        int x = (item - 1000) * SIZE + 4;
+        int y = 3;
+        ringedFilm.add(item, x, y, x + 8, y + height);
+    }
 
     private static int xy(int x, int y) {
         x -= 1;
@@ -245,16 +260,24 @@ public class ItemSpriteSheet {
         assignItemRect(MAGES_STAFF, 15, 16);
     }
 
-    //Ringed 骇客 mod 自定义区（行 26）
-    private static final int RINGED_ITEMS = xy(1, 26);   //16 slots
+    //Ringed 自定义物品区：独立贴图 items_ringed.png，上游改 items.png 不再波及
+    public static final int RINGED_ITEMS = 1000;
     public static final int PORTABLE_TERMINAL = RINGED_ITEMS + 0;  // 便携终端
-    public static final int HOLOGRAM_DAGGER = RINGED_ITEMS + 1;    // 皇帝的新全息匕首（全息投影贴图）
+    public static final int HOLOGRAM_DAGGER = RINGED_ITEMS + 1;    // 皇帝的新全息匕首（全透明）
     public static final int CRACKED_TERMINAL = RINGED_ITEMS + 2;   // 碎屏终端（骇客职业遗物）
+    public static final int YOG_RING = RINGED_ITEMS + 3;
+    public static final int IRON_RING = RINGED_ITEMS + 4;
+    public static final int WEDDING_RING = RINGED_ITEMS + 5;
+    public static final int ORIGIN_GEM = RINGED_ITEMS + 6;
 
     static {
-        assignItemRect(PORTABLE_TERMINAL, 15, 14); // 内容实际范围 x1-14, y2-13
-        assignItemRect(HOLOGRAM_DAGGER, 12, 13);
-        assignItemRect(CRACKED_TERMINAL, 16, 15); // 撕裂后内容横跨整个格子（x0-15, y2-14）
+        assignRingedItemRect(PORTABLE_TERMINAL, 15, 14); // 内容实际范围 x1-14, y2-13
+        assignRingedItemRect(HOLOGRAM_DAGGER, 12, 13);
+        assignRingedItemRect(CRACKED_TERMINAL, 16, 15); // 撕裂后内容横跨整个格子（x0-15, y2-14）
+        assignRingedHalfRect(YOG_RING, 10);
+        assignRingedHalfRect(IRON_RING, 10);
+        assignRingedHalfRect(WEDDING_RING, 10);
+        assignRingedHalfRect(ORIGIN_GEM, 10);
     }
 
     private static final int WEP_TIER2 = xy(9, 7);   //8 slots
@@ -469,11 +492,7 @@ public class ItemSpriteSheet {
     public static final int RING_CRYSTAL = RINGS + 16;
     public static final int RING_GLASS = RINGS + 17;
 
-    public static final int YOG_RING = RINGS + 27;
-    public static final int IRON_RING = RINGS + 28;
-
-    public static final int WEDDING_RING = RINGS + 30;
-    public static final int ORIGIN_GEM = RINGS + 31; 
+    //YOG/IRON/WEDDING/ORIGIN 四枚自定义戒指已迁至 RINGED_ITEMS（items_ringed.png）
 
     static {
         for (int i = RINGS; i < RINGS + 32; i++) {
@@ -881,6 +900,14 @@ public class ItemSpriteSheet {
         public static final int SIZE = 8;
 
         public static TextureFilm film = new TextureFilm(Assets.Sprites.ITEM_ICONS, SIZE, SIZE);
+        //Ringed 自定义图标：索引 ≥1000 时 ItemSlot 改用 item_icons_ringed.png，帧索引减 1000
+        public static TextureFilm ringedFilm = new TextureFilm(Assets.Sprites.ITEM_ICONS_RINGED, SIZE, SIZE);
+
+        private static void assignRingedIconRect(int item, int width, int height) {
+            int x = (item - 1000) * SIZE;
+            int y = 0;
+            ringedFilm.add(item, x, y, x + width, y + height);
+        }
 
         private static int xy(int x, int y) {
             x -= 1;
@@ -894,42 +921,37 @@ public class ItemSpriteSheet {
             film.add(item, x, y, x + width, y + height);
         }
 
-        private static final int RINGS = xy(1, 1);  //16 slots
-        public static final int RING_ACCURACY = RINGS + 0;
-        public static final int RING_TAKEOUT = RINGS + 1;
-        public static final int RING_NAHIDA = RINGS + 2;
-        public static final int RING_ENERGY = RINGS + 3;
-        public static final int RING_DISCOUNT = RINGS + 4;
-        public static final int RING_FORCE = RINGS + 5;
-        public static final int RING_FUROR = RINGS + 6;
-        public static final int RING_HASTE = RINGS + 7;
-        public static final int RING_MIGHT = RINGS + 8;
-        public static final int RING_SHARPSHOOT = RINGS + 9;
-        public static final int RING_TENACITY = RINGS + 10;
-        public static final int RING_WEALTH = RINGS + 11;
-        public static final int RING_HEAL = RINGS + 12;
+        //Ringed 自定义戒指图标区：独立贴图 item_icons_ringed.png
+        public static final int RING_ACCURACY = 1000;
+        public static final int RING_TAKEOUT = 1001;
+        public static final int RING_NAHIDA = 1002;
+        public static final int RING_ENERGY = 1003;
+        public static final int RING_DISCOUNT = 1004;
+        public static final int RING_FORCE = 1005;
+        public static final int RING_FUROR = 1006;
+        public static final int RING_HASTE = 1007;
+        public static final int RING_MIGHT = 1008;
+        public static final int RING_SHARPSHOOT = 1009;
+        public static final int RING_TENACITY = 1010;
+        public static final int RING_WEALTH = 1011;
+        public static final int RING_HEAL = 1012;
+        public static final int OLD_RING = 1013;
 
         static {
-            assignIconRect(RING_ACCURACY, 7, 7);
-            assignIconRect(RING_TAKEOUT, 7, 4);
-            assignIconRect(RING_NAHIDA, 7, 6);
-            assignIconRect(RING_ENERGY, 7, 5);
-            assignIconRect(RING_DISCOUNT, 7, 7);
-            assignIconRect(RING_FORCE, 5, 6);
-            assignIconRect(RING_FUROR, 7, 6);
-            assignIconRect(RING_HASTE, 7, 7);
-            assignIconRect(RING_MIGHT, 7, 7);
-            assignIconRect(RING_SHARPSHOOT, 7, 7);
-            assignIconRect(RING_TENACITY, 6, 6);
-            assignIconRect(RING_WEALTH, 7, 6);
-            assignIconRect(RING_HEAL, 7, 7);
-        }
-
-        private static final int SPECIAL_RINGS = xy(1, 2);  //16 slots
-        public static final int OLD_RING = SPECIAL_RINGS + 0;
-
-        static {
-            assignIconRect(OLD_RING, 7, 7);
+            assignRingedIconRect(RING_ACCURACY, 7, 7);
+            assignRingedIconRect(RING_TAKEOUT, 7, 4);
+            assignRingedIconRect(RING_NAHIDA, 7, 6);
+            assignRingedIconRect(RING_ENERGY, 7, 5);
+            assignRingedIconRect(RING_DISCOUNT, 7, 7);
+            assignRingedIconRect(RING_FORCE, 5, 6);
+            assignRingedIconRect(RING_FUROR, 7, 6);
+            assignRingedIconRect(RING_HASTE, 7, 7);
+            assignRingedIconRect(RING_MIGHT, 7, 7);
+            assignRingedIconRect(RING_SHARPSHOOT, 7, 7);
+            assignRingedIconRect(RING_TENACITY, 6, 6);
+            assignRingedIconRect(RING_WEALTH, 7, 6);
+            assignRingedIconRect(RING_HEAL, 7, 7);
+            assignRingedIconRect(OLD_RING, 7, 7);
         }
 
         //16 free slots
