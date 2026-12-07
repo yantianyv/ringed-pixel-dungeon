@@ -656,7 +656,10 @@ public class Armor extends EquipableItem {
             return super.emitter();
         }
         Emitter emitter = new Emitter();
-        emitter.pos(ItemSpriteSheet.film.width(image) / 2f + 2f, ItemSpriteSheet.film.height(image) / 3f);
+        boolean ringed = image >= 1000;
+        int frame = ringed ? image - 1000 : image;
+        emitter.pos((ringed ? ItemSpriteSheet.ringedFilm.width(frame) : ItemSpriteSheet.film.width(frame)) / 2f + 2f,
+                (ringed ? ItemSpriteSheet.ringedFilm.height(frame) : ItemSpriteSheet.film.height(frame)) / 3f);
         emitter.fillTarget = false;
         emitter.pour(Speck.factory(Speck.RED_LIGHT), 0.6f);
         return emitter;

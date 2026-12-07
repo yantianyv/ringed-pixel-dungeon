@@ -186,6 +186,11 @@ public abstract class Mob extends Char {
     }
 
     private static final String STATE = "state";
+    private static final String SWARM_TIME = "swarm_time";
+    private static final String USING_STEALTH = "using_stealth";
+    private static final String INVEST_TURNS = "invest_turns";
+    private static final String WANDER_POSITIONS = "wander_positions";
+    private static final String WANDER_POS_IDX = "wander_pos_idx";
     private static final String SEEN = "seen";
     private static final String TARGET = "target";
     private static final String MAX_LVL = "max_lvl";
@@ -203,6 +208,8 @@ public abstract class Mob extends Char {
             bundle.put(STATE, Wandering.TAG);
         } else if (state == HUNTING) {
             bundle.put(STATE, Hunting.TAG);
+        } else if (state == INVESTIGATING) {
+            bundle.put(STATE, Investigating.TAG);
         } else if (state == FLEEING) {
             bundle.put(STATE, Fleeing.TAG);
         } else if (state == PASSIVE) {
@@ -219,12 +226,31 @@ public abstract class Mob extends Char {
         if (enemy != null) {
             bundle.put(ENEMY_ID, enemy.id());
         }
+        bundle.put(SWARM_TIME, timeSeenAt);
+        bundle.put(USING_STEALTH, usingStealthGamePlay);
+        if (usingStealthGamePlay) {
+            bundle.put(INVEST_TURNS, investigatingTurns);
+            if (wanderPositions != null) {
+                bundle.put(WANDER_POSITIONS, wanderPositions);
+                bundle.put(WANDER_POS_IDX, wanderPosIdx);
+            }
+        }
     }
 
     @Override
     public void restoreFromBundle(Bundle bundle) {
 
         super.restoreFromBundle(bundle);
+
+        if (bundle.contains(SWARM_TIME)) timeSeenAt = bundle.getFloat(SWARM_TIME);
+        if (bundle.getBoolean(USING_STEALTH)) {
+            activateSteathGameplayBehaviour();
+            investigatingTurns = bundle.getInt(INVEST_TURNS);
+            if (bundle.contains(WANDER_POSITIONS)) {
+                wanderPositions = bundle.getIntArray(WANDER_POSITIONS);
+                wanderPosIdx = bundle.getInt(WANDER_POS_IDX);
+            }
+        }
 
         String state = bundle.getString(STATE);
         if (state.equals(Sleeping.TAG)) {
@@ -233,6 +259,8 @@ public abstract class Mob extends Char {
             this.state = WANDERING;
         } else if (state.equals(Hunting.TAG)) {
             this.state = HUNTING;
+        } else if (state.equals(Investigating.TAG)) {
+            this.state = INVESTIGATING;
         } else if (state.equals(Fleeing.TAG)) {
             this.state = FLEEING;
         } else if (state.equals(Passive.TAG)) {
