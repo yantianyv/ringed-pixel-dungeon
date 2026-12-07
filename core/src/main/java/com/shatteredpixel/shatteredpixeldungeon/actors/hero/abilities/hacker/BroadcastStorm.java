@@ -30,8 +30,10 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.SparkParticle;
@@ -137,6 +139,10 @@ public class BroadcastStorm extends ArmorAbility {
                 }
                 // 触发协同骇入（广播风暴属于护甲技能，不额外消耗终端充能）
                 PortableTerminal.hackTarget(hero, enemy, PortableTerminal.coopHackLayers(hero), 0f);
+                // 用户：广播风暴的协同骇入同样计入召唤判定
+                if (hero.subClass == HeroSubClass.USER) {
+                    BigFatFish.trySummon(hero);
+                }
                 // 电火花特效
                 CellEmitter.get(enemy.pos).burst(SparkParticle.FACTORY, 3 + n);
             }

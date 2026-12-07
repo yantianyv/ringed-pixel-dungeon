@@ -124,7 +124,7 @@ public enum HeroClass {
     HUNTRESS(HeroSubClass.SNIPER, HeroSubClass.WARDEN),
     DUELIST(HeroSubClass.CHAMPION, HeroSubClass.MONK),
     CLERIC(HeroSubClass.PRIEST, HeroSubClass.PALADIN),
-    HACKER(HeroSubClass.TROJAN_MASTER, HeroSubClass.ARCHITECT);   // 骇客：木马大师 / 架构师
+    HACKER(HeroSubClass.TROJAN_MASTER, HeroSubClass.ARCHITECT, HeroSubClass.USER);   // 骇客：木马大师 / 架构师 / 用户
 
     private HeroSubClass[] subClasses;
     public boolean develop_mode = false;

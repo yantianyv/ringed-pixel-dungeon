@@ -208,6 +208,7 @@ public class Badges {
         BOSS_SLAIN_3_PALADIN,
         BOSS_SLAIN_3_TROJAN_MASTER, // 木马大师
         BOSS_SLAIN_3_ARCHITECT, // 架构师
+        BOSS_SLAIN_3_USER, // 用户
         BOSS_SLAIN_3_ALL_SUBCLASSES(104, BadgeType.GLOBAL),
         BOSS_CHALLENGE_3(105),
         BOSS_CHALLENGE_4(106),
@@ -929,6 +930,7 @@ public class Badges {
         thirdBossSubclassBadges.put(HeroSubClass.PALADIN, Badge.BOSS_SLAIN_3_PALADIN);
         thirdBossSubclassBadges.put(HeroSubClass.TROJAN_MASTER, Badge.BOSS_SLAIN_3_TROJAN_MASTER);
         thirdBossSubclassBadges.put(HeroSubClass.ARCHITECT, Badge.BOSS_SLAIN_3_ARCHITECT);
+        thirdBossSubclassBadges.put(HeroSubClass.USER, Badge.BOSS_SLAIN_3_USER);
     }
 
     public static void validateBossSlain() {

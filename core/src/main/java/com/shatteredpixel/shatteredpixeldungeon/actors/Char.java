@@ -100,6 +100,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.BeamingRay;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.GuidingLight;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.LifeLinkSpell;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ShieldOfLight;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Brute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalSpire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
@@ -147,6 +148,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Blazin
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Grim;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Kinetic;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Shocking;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.HologramDagger;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sickle;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
@@ -597,6 +599,10 @@ public abstract class Char extends Actor {
                 if (Dungeon.hero.heroClass == HeroClass.HACKER) {
                     if (Random.Int(10) < Dungeon.hero.pointsInTalent(Talent.BOTNET)) {
                         PortableTerminal.hackTarget(Dungeon.hero, enemy, PortableTerminal.coopHackLayers(Dungeon.hero));
+                        // 用户：僵尸网络触发的协同骇入同样计入召唤判定
+                        if (Dungeon.hero.subClass == HeroSubClass.USER) {
+                            BigFatFish.trySummon(Dungeon.hero);
+                        }
                     }
                 } else {
                     effectiveDamage += Random.IntRange(0, Dungeon.hero.pointsInTalent(Talent.BOTNET));
@@ -606,6 +612,12 @@ public abstract class Char extends Actor {
                 if (effectiveDamage > 0 || !enemy.blockSound(Random.Float(0.96f, 1.05f))) {
                     hitSound(Random.Float(0.87f, 1.15f));
                 }
+            }
+
+            // 皇帝的新全息匕首·崩溃线：不要求已骇入（阈值本身是闸门），
+            // 协同骇入的层已在 attackProc 落账。处决在伤害结算前完成，只有一次「崩溃」。
+            if (this instanceof Hero && ((Hero) this).belongings.attackingWeapon() instanceof HologramDagger) {
+                ((HologramDagger) ((Hero) this).belongings.attackingWeapon()).tryCollapse((Hero) this, enemy);
             }
 
             // If the enemy is already dead, interrupt the attack.

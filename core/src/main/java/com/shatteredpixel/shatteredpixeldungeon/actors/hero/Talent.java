@@ -65,6 +65,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.ArmorAbili
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.Ratmogrify;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.DivineSense;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.RecallInscription;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
@@ -253,7 +254,9 @@ public enum Talent {
     //Architect T3
     STABLE_MAPPING(1238, 3), DYNAMIC_TYPING(1239, 3), MEMORY_RECYCLING(1240, 3),
     //Broadcast Storm T4
-    LONG_LASTING(1241, 4), FULL_OPTIC_FIBER(1242, 4), SIGNAL_AMPLIFICATION(1243, 4);
+    LONG_LASTING(1241, 4), FULL_OPTIC_FIBER(1242, 4), SIGNAL_AMPLIFICATION(1243, 4),
+    //User T3
+    NOT_FAT(1244, 3), SKILL_INSTALL(1245, 3), CACHE_HIT(1246, 3);
 
     public static class ImprovisedProjectileCooldown extends FlavourBuff {
 
@@ -1430,6 +1433,20 @@ public enum Talent {
                 dmg = 0;
             }
 
+            // 用户：协同骇入后自动召唤大肥鱼（无存活个体、未过热、复活 CD 归零时）
+            if (hero.subClass == HeroSubClass.USER) {
+                BigFatFish.trySummon(hero);
+            }
+
+            // 工具调用冻结：用户手持近战武器攻击时，工具被占用，
+            // 大肥鱼的效果冻结一回合（不触发、不倒数）
+            if (hero.subClass == HeroSubClass.USER) {
+                boolean meleeWep = hero.belongings.attackingWeapon() instanceof MeleeWeapon;
+                if (meleeWep) {
+                    BigFatFish.freezeToolCall();
+                }
+            }
+
             // 超频运算：超频状态下每次物理命中使终端升温（+1: 20℃, +2: 15℃）
             if (hero.buff(Overclock.class) != null) {
                 PortableTerminal terminal = hero.belongings.getItem(PortableTerminal.class);
@@ -1746,6 +1763,9 @@ public enum Talent {
                 break;
             case ARCHITECT:// 架构师
                 Collections.addAll(tierTalents, STABLE_MAPPING, DYNAMIC_TYPING, MEMORY_RECYCLING);
+                break;
+            case USER:// 用户
+                Collections.addAll(tierTalents, NOT_FAT, SKILL_INSTALL, CACHE_HIT);
                 break;
         }
         for (Talent talent : tierTalents) {

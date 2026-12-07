@@ -39,7 +39,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Overclock;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM100;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM200;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
@@ -63,6 +65,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
@@ -88,6 +91,16 @@ import java.util.ArrayList;
 public class PortableTerminal extends Item {
 
     public static final String AC_HACK = "HACK";
+
+    // 用户专精：用金币兑换词元（一碗白饭）
+    public static final String AC_TOPUP = "TOPUP";
+
+    public static final int GOLD_PER_BOWL = 25;    // 一碗白饭 = 25 金币
+    public static final int TOKENS_PER_BOWL = 50;   // 一碗白饭 = 50 词元
+    public static final int SUMMON_COST = 50;       // 召唤大肥鱼 = 一碗
+
+    // 大肥鱼死亡后的复活 CD（回合数存在终端，跨层不清零）
+    public static final int FISH_RESPAWN_CD = 50;
 
     // ———————— 温度系统参数 ————————
 
@@ -119,6 +132,12 @@ public class PortableTerminal extends Item {
 
     private float temperature = TEMPERATURE_IDLE;
 
+    // 词元：大肥鱼系统的计费单位，唯一来源是金币（用户专精）
+    private int tokens = 0;
+
+    private int fishRespawnCd = 0;
+    private boolean fishDiedOnce = false;
+
     {
         image = ItemSpriteSheet.PORTABLE_TERMINAL;
         defaultAction = AC_HACK;
@@ -133,6 +152,9 @@ public class PortableTerminal extends Item {
         ArrayList<String> actions = super.actions(hero);
         if (hero.buff(MagicImmune.class) == null) {
             actions.add(AC_HACK);
+        }
+        if (hero.subClass == HeroSubClass.USER) {
+            actions.add(AC_TOPUP);
         }
         return actions;
     }
@@ -190,6 +212,54 @@ public class PortableTerminal extends Item {
                             hero.next();
                             QuickSlotButton.target(ch);
                         }
+                        return;
+                    }
+
+                    // 用户：选中自己。有歧义（有鱼且有超频天赋）才弹窗二选一；
+                    // 只有鱼没有超频 → 直接指挥跟随
+                    if (ch == hero && hero.subClass == HeroSubClass.USER && BigFatFish.findFish() != null) {
+                        BigFatFish fish = BigFatFish.findFish();
+                        if (!hero.hasTalent(Talent.OVERCLOCKING)) {
+                            fish.followHero();
+                            hero.spend(1f);
+                            hero.busy();
+                            Sample.INSTANCE.play(Assets.Sounds.MELD, 1f, 1.2f);
+                            GLog.i(Messages.get(PortableTerminal.class, "command_follow"));
+                            hero.sprite.operate(hero.pos);
+                            hero.next();
+                            return;
+                        }
+                        ArrayList<String> opts = new ArrayList<>();
+                        opts.add(Messages.get(PortableTerminal.class, "direct_follow"));
+                        opts.add(Messages.get(PortableTerminal.class, "direct_overclock"));
+                        GameScene.show(new WndOptions(
+                                Messages.get(PortableTerminal.class, "direct_title"),
+                                Messages.get(PortableTerminal.class, "direct_body"),
+                                opts.toArray(new String[0])) {
+                            @Override
+                            protected void onSelect(int index) {
+                                if (index == 0) {
+                                    BigFatFish.findFish().followHero();
+                                    hero.spend(1f);
+                                    hero.busy();
+                                    Sample.INSTANCE.play(Assets.Sounds.MELD, 1f, 1.2f);
+                                    GLog.i(Messages.get(PortableTerminal.class, "command_follow"));
+                                    hero.sprite.operate(hero.pos);
+                                    hero.next();
+                                } else if (index == 1) {
+                                    // 超频骇入：与既有超频分支同逻辑
+                                    if (addHeat(hero, OVERCLOCK_HEAT, true)) {
+                                        hero.spend(1f);
+                                        hero.busy();
+                                        Sample.INSTANCE.play(Assets.Sounds.MELD, 1f, 1.2f);
+                                        Buff.affect(hero, Overclock.class);
+                                        GLog.i(Messages.get(Talent.class, "overclocked"));
+                                        hero.sprite.operate(hero.pos);
+                                        hero.next();
+                                    }
+                                }
+                            }
+                        });
                         return;
                     }
 
@@ -299,12 +369,82 @@ public class PortableTerminal extends Item {
                         return;
                     }
 
+                    // 用户：选中空地 → 指挥大肥鱼蹲守该格
+                    if (ch == null && hero.subClass == HeroSubClass.USER
+                            && Dungeon.level.passable[cell]) {
+                        BigFatFish fish = BigFatFish.findFish();
+                        if (fish != null) {
+                            fish.defendPos(cell);
+                            hero.spend(1f);
+                            hero.busy();
+                            Sample.INSTANCE.play(Assets.Sounds.MELD, 1f, 1.2f);
+                            GLog.i(Messages.get(PortableTerminal.class, "command_defend"));
+                            hero.sprite.operate(hero.pos);
+                            hero.next();
+                        } else {
+                            GLog.w(Messages.get(PortableTerminal.class, "no_fish"));
+                        }
+                        return;
+                    }
+
                     GLog.w(Messages.get(PortableTerminal.class, "no_target"));
                 }
 
                 @Override
                 public String prompt() {
                     return Messages.get(PortableTerminal.class, "prompt");
+                }
+            });
+        } else if (action.equals(AC_TOPUP)) {
+            // 添饭：金币 → 词元，三个档位（一碗 / 四碗 / 全部）
+            if (Dungeon.gold < GOLD_PER_BOWL) {
+                GLog.w(Messages.get(this, "topup_no_gold"));
+                return;
+            }
+            final int bowlsAll = Dungeon.gold / GOLD_PER_BOWL;
+            GameScene.show(new WndOptions(
+                    Messages.get(this, "topup_title"),
+                    Messages.get(this, "topup_body", tokens, Dungeon.gold),
+                    Messages.get(this, "topup_one", GOLD_PER_BOWL),
+                    Messages.get(this, "topup_four", GOLD_PER_BOWL * 4),
+                    Messages.get(this, "topup_all", bowlsAll)) {
+                @Override
+                protected void onSelect(int index) {
+                    int bowls;
+                    String tier;
+                    int lineCount;
+                    if (index == 0) {
+                        bowls = 1;
+                        tier = "one";
+                        lineCount = 3;
+                    } else if (index == 1) {
+                        bowls = 4;
+                        tier = "four";
+                        lineCount = 3;
+                    } else {
+                        bowls = bowlsAll;
+                        // 「全部」的台词按穷富分档
+                        tier = Dungeon.gold < 100 ? "poor" : "rich";
+                        lineCount = 2;
+                    }
+                    if (bowls < 1) {
+                        GLog.w(Messages.get(PortableTerminal.class, "topup_no_gold"));
+                        return;
+                    }
+                    Dungeon.gold -= bowls * GOLD_PER_BOWL;
+                    addTokens(bowls * TOKENS_PER_BOWL);
+                    hero.spend(1f);
+                    hero.busy();
+                    hero.sprite.operate(hero.pos);
+                    Sample.INSTANCE.play(Assets.Sounds.GOLD, 1f, 1.4f);
+                    GLog.i(Messages.get(PortableTerminal.class, "topup_paid", bowls * TOKENS_PER_BOWL));
+                    hero.next();
+
+                    // 添饭台词：她在场才说话，按档位必播一条
+                    BigFatFish fish = BigFatFish.findFish();
+                    if (fish != null) {
+                        fish.yellTopup(tier, lineCount);
+                    }
                 }
             });
         }
@@ -446,6 +586,54 @@ public class PortableTerminal extends Item {
         }
     }
 
+    // ———————— 词元系统（用户专精） ————————
+
+    public int tokens() {
+        return tokens;
+    }
+
+    public void addTokens(int amount) {
+        tokens += amount;
+        updateQuickslot();
+    }
+
+    public int fishRespawnCd() {
+        return fishRespawnCd;
+    }
+
+    public void startFishRespawnCd() {
+        fishRespawnCd = FISH_RESPAWN_CD;
+    }
+
+    public boolean fishDiedOnce() {
+        return fishDiedOnce;
+    }
+
+    public void setFishDiedOnce(boolean diedOnce) {
+        fishDiedOnce = diedOnce;
+    }
+
+    // 大肥鱼的支付：词元足够则扣除；不足一律转本地推理（缺口 × 0.5℃，受缓存命中折扣）。
+    // 仅终端过热时拒绝（DeepSleep，云端断连）。行为侧因此不需要任何「喂得起」检查。
+    public static boolean payFishTokens(Hero hero, int cost) {
+        PortableTerminal terminal = hero.belongings.getItem(PortableTerminal.class);
+        if (terminal == null || terminal.isOverheated()) {
+            return false;
+        }
+        int cache = hero.pointsInTalent(Talent.CACHE_HIT);
+        cost = Math.max(1, Math.round(cost * (1f - 0.15f * cache)));
+        if (terminal.tokens >= cost) {
+            terminal.tokens -= cost;
+            terminal.updateQuickslot();
+            return true;
+        }
+        float heatMult = cache >= 3 ? 0.55f : cache == 2 ? 0.70f : cache == 1 ? 0.85f : 1f;
+        float heat = (cost - terminal.tokens) * 0.5f * heatMult;
+        terminal.tokens = 0;
+        terminal.addHeatForced(heat);
+        return true;
+    }
+
     // 主动骇入层数：基础 2 层
     public static int activeHackLayers(Hero hero) {
         return 2;
@@ -462,6 +650,8 @@ public class PortableTerminal extends Item {
             return false;
         }
         hackTarget(hero, target, layers, 0f);
+        // 用户：主动骇入时大肥鱼锁定该目标
+        BigFatFish.lockTarget(target);
         // 子网广播：+1 对 3*3、+2 对 5*5 圆形、+3 对 5*5 方形范围造成相同效果
         if (hero.hasTalent(Talent.SUBNET_BROADCAST)) {
             int points = hero.pointsInTalent(Talent.SUBNET_BROADCAST);
@@ -586,12 +776,18 @@ public class PortableTerminal extends Item {
 
     @Override
     public String info() {
-        return Messages.get(this, "desc")
+        String info = Messages.get(this, "desc")
                 + "\n\n" + Messages.get(this, "stats", Math.round(overheatTemp()));
+        if (Dungeon.hero != null && Dungeon.hero.subClass == HeroSubClass.USER) {
+            info += "\n\n" + Messages.get(this, "user_stats", tokens);
+        }
+        return info;
     }
 
     @Override
     public String status() {
+        // 快捷栏用 ASCII 小位图字体，且宽度有限：只显示温度。
+        // 词元数走物品详情页的 user_stats 行（大字体中文）。
         return Math.round(temperature) + "'C";
     }
 
@@ -608,11 +804,17 @@ public class PortableTerminal extends Item {
     }
 
     private static final String TEMPERATURE = "temperature";
+    private static final String TOKENS_KEY = "tokens";
+    private static final String FISH_RESPAWN_CD_KEY = "fish_respawn_cd";
+    private static final String FISH_DIED_ONCE_KEY = "fish_died_once";
 
     @Override
     public void storeInBundle(Bundle bundle) {
         super.storeInBundle(bundle);
         bundle.put(TEMPERATURE, temperature);
+        bundle.put(TOKENS_KEY, tokens);
+        bundle.put(FISH_RESPAWN_CD_KEY, fishRespawnCd);
+        bundle.put(FISH_DIED_ONCE_KEY, fishDiedOnce);
     }
 
     @Override
@@ -623,6 +825,15 @@ public class PortableTerminal extends Item {
             temperature = bundle.getFloat(TEMPERATURE);
         } else {
             temperature = TEMPERATURE_IDLE;
+        }
+        if (bundle.contains(TOKENS_KEY)) {
+            tokens = bundle.getInt(TOKENS_KEY);
+        }
+        if (bundle.contains(FISH_RESPAWN_CD_KEY)) {
+            fishRespawnCd = bundle.getInt(FISH_RESPAWN_CD_KEY);
+        }
+        if (bundle.contains(FISH_DIED_ONCE_KEY)) {
+            fishDiedOnce = bundle.getBoolean(FISH_DIED_ONCE_KEY);
         }
     }
 
@@ -661,6 +872,10 @@ public class PortableTerminal extends Item {
             PortableTerminal terminal = hero.belongings.getItem(PortableTerminal.class);
             if (terminal != null) {
                 terminal.tickCooling(hero);
+                // 大肥鱼复活 CD 与过热互相独立，各自计时
+                if (terminal.fishRespawnCd > 0) {
+                    terminal.fishRespawnCd--;
+                }
             } else {
                 // 终端已丢失，散热器没有存在意义
                 detach();

@@ -26,49 +26,52 @@ package com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
-import com.shatteredpixel.shatteredpixeldungeon.items.weapon.curses.Wayward;
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
+import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.effects.particles.SparkParticle;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
+import com.watabou.noosa.audio.Sample;
 
-// 皇帝的新全息匕首：骇客开局武器。
-// 没有贴图（纯透明），极高的精准、极快的速度，伤害固定为 1~2。
+// 皇帝的新全息匕首：骇客开局武器。没有贴图（纯透明），
+// 伤害与盗贼初武一致——崩溃线占特效模（见 tryCollapse）；换掉武器效果自然丢弃。
 public class HologramDagger extends MeleeWeapon {
 
     {
         image = ItemSpriteSheet.HOLOGRAM_DAGGER;
         tier = 1;
 
-        ACC = 1.5f; // 高精准（默认 1）
-        DLY = 0.5f; // 极快速度（默认 1，越小越快）
-
         bones = false;
     }
 
-    // 伤害固定为 1~2（更低伤害的惩罚性武器，主要价值是协同骇入与高精准/快速度）
-    @Override
-    public int min(int lvl) {
-        return 1;
-    }
-
+    // 崩溃线占特效模，伤害向盗贼初武看齐（8 + 2×等级，低于一级标准 10 + 2×等级）
     @Override
     public int max(int lvl) {
-        return 2;
+        return 4 * (tier + 1)
+                + lvl * (tier + 1);
     }
 
-    // 精准随强化等级成长：每级 +0.1（+10 时达到 3.0）
-    // 逻辑与 Weapon.accuracyFactor 一致，仅将 ACC 替换为含等级成长的版本
+    // 崩溃线描述需要动态传入当前力量（见 Char.attack 的处决判定）
     @Override
-    public float accuracyFactor(Char owner, Char target) {
-        int encumbrance = 0;
-        if (owner instanceof Hero) {
-            encumbrance = STRReq() - ((Hero) owner).STR();
+    public String desc() {
+        int str = Dungeon.hero == null ? 10 : Dungeon.hero.STR;
+        return Messages.get(this, "desc", str);
+    }
+
+    // 崩溃线：非 BOSS 的敌方单位，剩余生命上限低于英雄力量时，被这把匕首命中即处决。
+    // 在 Char.attack 的伤害结算前收口——处决后该次命中不再结算伤害，只有一次「崩溃」。
+    public void tryCollapse(Hero hero, Char enemy) {
+        if (enemy.alignment == hero.alignment || Char.hasProp(enemy, Char.Property.BOSS)) return;
+        if (enemy.isAlive() && enemy.HT < hero.STR) {
+            enemy.HP = 0;
+            enemy.die(hero);
+            enemy.sprite.showStatusWithIcon(CharSprite.NEGATIVE,
+                    Messages.get(this, "collapse"), FloatingText.CORRUPTION);
+            CellEmitter.get(enemy.pos).burst(SparkParticle.FACTORY, 10);
+            Sample.INSTANCE.play(Assets.Sounds.HIT_MAGIC, 1f, 0.6f);
         }
-
-        float ACC = this.ACC + 0.1f * level();
-
-        if (owner.buff(Wayward.WaywardBuff.class) != null && enchantment instanceof Wayward) {
-            ACC /= 5;
-        }
-
-        return encumbrance > 0 ? (float) (ACC / Math.pow(1.5, encumbrance)) : ACC;
     }
 }

@@ -53,6 +53,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.LloydsBeacon;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfKungfu;
@@ -461,6 +462,8 @@ public class DwarfKing extends Mob {
             for (Char ch : Actor.chars()) {
                 if (ch instanceof DriedRose.GhostHero) {
                     ((DriedRose.GhostHero) ch).sayBoss();
+                } else if (ch instanceof BigFatFish)  {
+                    ((BigFatFish) ch).sayBoss();
                 }
             }
         }

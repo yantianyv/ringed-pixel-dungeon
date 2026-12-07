@@ -56,7 +56,8 @@ public enum HeroSubClass {
     PALADIN(HeroIcon.PALADIN),
     // 骇客
     TROJAN_MASTER(HeroIcon.TROJAN_MASTER), // 木马大师
-    ARCHITECT(HeroIcon.ARCHITECT);         // 架构师
+    ARCHITECT(HeroIcon.ARCHITECT),         // 架构师
+    USER(HeroIcon.USER);                   // 用户
 
     int icon;
 

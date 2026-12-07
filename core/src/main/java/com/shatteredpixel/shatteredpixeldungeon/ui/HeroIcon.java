@@ -61,6 +61,7 @@ public class HeroIcon extends Image {
     // 骇客（借用牧师/圣骑士在 ringed 资源中的位置 10/11）
     public static final int TROJAN_MASTER = 1010;   // 木马大师
     public static final int ARCHITECT = 1011;       // 架构师
+    public static final int USER = 1012;           // 用户
 
     //abilities
     public static final int HEROIC_LEAP = 16;
