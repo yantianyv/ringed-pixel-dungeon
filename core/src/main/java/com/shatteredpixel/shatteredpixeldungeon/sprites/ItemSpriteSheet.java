@@ -21,6 +21,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.sprites;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.watabou.noosa.Image;
 import com.watabou.noosa.TextureFilm;
 
 public class ItemSpriteSheet {
@@ -907,6 +908,17 @@ public class ItemSpriteSheet {
             int x = (item - 1000) * SIZE;
             int y = 0;
             ringedFilm.add(item, x, y, x + width, y + height);
+        }
+
+        //索引 ≥1000 的图标渲染自独立贴图 item_icons_ringed.png；调用方统一走这里落帧
+        public static void frameIcon( Image icon, int index ) {
+            if (index >= 1000) {
+                icon.texture(Assets.Sprites.ITEM_ICONS_RINGED);
+                icon.frame(ringedFilm.get(index - 1000));
+            } else {
+                icon.texture(Assets.Sprites.ITEM_ICONS);
+                icon.frame(film.get(index));
+            }
         }
 
         private static int xy(int x, int y) {
