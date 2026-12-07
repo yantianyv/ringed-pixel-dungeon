@@ -324,6 +324,16 @@ public class SpiritBow extends Weapon {
 		}
 
 		@Override
+		public ArrayList<String> actions(Hero hero) {
+			return new ArrayList<>();
+		}
+
+		@Override
+		public String defaultAction() {
+			return null;
+		}
+
+		@Override
 		public int defaultQuantity() {
 			return 1;
 		}

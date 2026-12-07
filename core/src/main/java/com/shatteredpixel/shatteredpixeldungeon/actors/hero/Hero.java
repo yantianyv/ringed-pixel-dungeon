@@ -135,8 +135,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.journal.Guidebook;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
-import com.shatteredpixel.shatteredpixeldungeon.items.keys.SkeletonKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SkeletonKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfExperience;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
@@ -530,7 +531,7 @@ public class Hero extends Char {
         }
 
         if (hit && heroClass == HeroClass.DUELIST && wasEnemy) {
-            Buff.affect(this, Sai.ComboStrikeTracker.class).addHit();
+            Buff.affect(this, Sai.ComboStrikeTracker.class).addHit(attackTarget);
         }
 
         attackTarget = null;
@@ -1334,7 +1335,7 @@ public class Hero extends Char {
                 hasKey = true;
 
             } else if (door == Terrain.LOCKED_EXIT
-                    && Notes.keyCount(new SkeletonKey(Dungeon.depth)) > 0) {
+                    && Notes.keyCount(new WornKey(Dungeon.depth)) > 0) {
 
                 hasKey = true;
 
@@ -2786,7 +2787,7 @@ public class Hero extends Char {
 
         if (hit && heroClass == HeroClass.DUELIST && wasEnemy) {
             Buff.affect(this, Sai.ComboStrikeTracker.class
-            ).addHit();
+            ).addHit(attackTarget);
         }
 
         curAction = null;
@@ -2823,7 +2824,7 @@ public class Hero extends Char {
                         CellEmitter.get(doorCell).start(Speck.factory(Speck.DISCOVER), 0.025f, 20);
                     }
                 } else {
-                    hasKey = Notes.remove(new SkeletonKey(Dungeon.depth));
+                    hasKey = Notes.remove(new WornKey(Dungeon.depth));
                     if (hasKey) {
                         Level.set(doorCell, Terrain.UNLOCKED_EXIT);
                     }
@@ -2964,9 +2965,9 @@ public class Hero extends Char {
                 if ((foresight || fieldOfView[curr]) && curr != pos) {
 
                     if ((foresight && (!Dungeon.level.mapped[curr] || foresightScan))) {
-                        GameScene.effectOverFog(new CheckedCell(curr, foresightScan ? pos : curr));
+                        GameScene.checkedCell(curr, foresightScan ? pos : curr);
                     } else if (intentional) {
-                        GameScene.effectOverFog(new CheckedCell(curr, pos));
+                        GameScene.checkedCell(curr, pos);
                     }
 
                     if (foresight) {
@@ -3041,9 +3042,9 @@ public class Hero extends Char {
                 if ((foresight || fieldOfView[curr]) && curr != pos) {
 
                     if ((foresight && (!Dungeon.level.mapped[curr] || foresightScan))) {
-                        GameScene.effectOverFog(new CheckedCell(curr, foresightScan ? pos : curr));
+                        GameScene.checkedCell(curr, foresightScan ? pos : curr);
                     } else if (intentional) {
-                        GameScene.effectOverFog(new CheckedCell(curr, pos));
+                        GameScene.checkedCell(curr, pos);
                     }
 
                     if (foresight) {

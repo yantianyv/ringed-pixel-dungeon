@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -63,12 +60,13 @@ public class AndroidMissingNativesHandler extends Activity {
 			} else {
 				installer = getPackageManager().getInstallerPackageName(getPackageName());
 			}
+			if (installer == null) installer = "???";
 		} catch (Exception e) {
 			installer = "???";
 		}
 
 		TextView text = new TextView(this);
-		String message = "ShatteredPD failed to access some of its internal code and cannot start!\n\n" +
+		String message = "Shattered Pixel Dungeon failed to access some of its internal code and cannot start!\n\n" +
 				"Try downloading the game from an official source if you haven't already. You can also screenshot this debug info and send it to the developer (Evan@ShatteredPixel.com):";
 
 		message += "\n\nPackage: " + getPackageName();
@@ -91,7 +89,7 @@ public class AndroidMissingNativesHandler extends Activity {
 		text.setTextColor(0xFFFFFFFF);
 		text.setTypeface(Typeface.createFromAsset(getAssets(), "fonts/pixel_font.ttf"));
 		text.setGravity(Gravity.CENTER_VERTICAL);
-		text.setPadding(10, 10, 10, 10);
+		text.setPadding(20, 20, 20, 20);
 		setContentView(text);
 
 	}

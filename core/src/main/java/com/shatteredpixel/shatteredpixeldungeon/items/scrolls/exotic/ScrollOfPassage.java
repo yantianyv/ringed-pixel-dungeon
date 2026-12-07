@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +18,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -33,30 +31,30 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.Game;
 
 public class ScrollOfPassage extends ExoticScroll {
+	
+	{
+		icon = ItemSpriteSheet.Icons.SCROLL_PASSAGE;
+	}
+	
+	@Override
+	public void doRead() {
 
-    {
-        icon = ItemSpriteSheet.Icons.SCROLL_PASSAGE;
-    }
+		detach(curUser.belongings.backpack);
+		identify();
+		readAnimation();
+		
+		if (!Dungeon.interfloorTeleportAllowed()) {
+			
+			GLog.w( Messages.get(ScrollOfTeleportation.class, "no_tele") );
+			return;
+			
+		}
 
-    @Override
-    public void doRead() {
-
-        detach(curUser.belongings.backpack);
-        identify();
-        readAnimation();
-
-        if (!Dungeon.interfloorTeleportAllowed()) {
-
-            GLog.w(Messages.get(ScrollOfTeleportation.class, "no_tele"));
-            return;
-
-        }
-
-        Level.beforeTransition();
-        InterlevelScene.mode = InterlevelScene.Mode.RETURN;
-        InterlevelScene.returnDepth = Math.max(1, (Dungeon.depth - 1 - (Dungeon.depth - 2) % 5));
-        InterlevelScene.returnBranch = 0;
-        InterlevelScene.returnPos = -1;
-        Game.switchScene(InterlevelScene.class);
-    }
+		Level.beforeTransition();
+		InterlevelScene.mode = InterlevelScene.Mode.RETURN;
+		InterlevelScene.returnDepth = Math.max(1, (Dungeon.depth - 1 - (Dungeon.depth-2)%5));
+		InterlevelScene.returnBranch = 0;
+		InterlevelScene.returnPos = -1;
+		Game.switchScene( InterlevelScene.class );
+	}
 }

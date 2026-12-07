@@ -356,6 +356,12 @@ if (Statistics.wealth == true
         rec.gameData.put(DAILY_REPLAY, Dungeon.dailyReplay);
     }
 
+    public void unload() {
+        records = null;
+        lastRecord = totalNumber = wonNumber = 0;
+        latestDaily = null;
+    }
+
     public void loadGameData(Record rec) {
         Bundle data = rec.gameData;
 

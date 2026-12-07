@@ -47,6 +47,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mimic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Snake;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BannerSprites;
+import com.shatteredpixel.shatteredpixeldungeon.effects.CheckedCell;
+import com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.EmoIcon;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
@@ -133,7 +135,6 @@ import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NoosaScript;
-import com.watabou.noosa.NoosaScriptNoLighting;
 import com.watabou.noosa.SkinnedBlock;
 import com.watabou.noosa.Visual;
 import com.watabou.noosa.audio.Sample;
@@ -183,6 +184,8 @@ public class GameScene extends PixelScene {
     private Group levelWallVisuals;
     private Group customWalls;
     private Group ripples;
+    private Group checkedCells;
+    private Group targetedCells;
     private Group plants;
     private Group traps;
     private Group heaps;
@@ -254,10 +257,6 @@ public class GameScene extends PixelScene {
                 Dungeon.level.height() * DungeonTilemap.SIZE,
                 Dungeon.level.waterTex()) {
 
-            @Override
-            protected NoosaScript script() {
-                return NoosaScriptNoLighting.get();
-            }
 
             @Override
             public void draw() {
@@ -272,6 +271,11 @@ public class GameScene extends PixelScene {
 
         ripples = new Group();
         terrain.add(ripples);
+
+        checkedCells = new Group();
+        add(checkedCells);
+        targetedCells = new Group();
+        add(targetedCells);
 
         DungeonTileSheet.setupVariance(Dungeon.level.map.length, Dungeon.seedCurDepth());
 
@@ -880,7 +884,7 @@ public class GameScene extends PixelScene {
 
         //primarily for phones displays with notches
         //TODO Android never draws into notch atm, perhaps allow it for center notches?
-        RectF insets = DeviceCompat.getSafeInsets();
+        RectF insets = Game.platform.getSafeInsets(com.watabou.utils.PlatformSupport.INSET_ALL);
         insets = insets.scale(1f / uiCamera.zoom);
 
         boolean tagsOnLeft = SPDSettings.flipTags();
@@ -1115,6 +1119,10 @@ public class GameScene extends PixelScene {
         }
     }
 
+    public static void nextWndOffset(Point ofs) {
+        if (scene != null) lastOffset = ofs;
+    }
+
     public static void effect(Visual effect) {
         if (scene != null) {
             scene.effects.add(effect);
@@ -1123,6 +1131,36 @@ public class GameScene extends PixelScene {
 
     public static void effectOverFog(Visual effect) {
         scene.overFogEffects.add(effect);
+    }
+
+    public static CheckedCell checkedCell(int pos, int source) {
+        if (scene != null) {
+            CheckedCell check = (CheckedCell) scene.checkedCells.recycle(CheckedCell.class);
+            check.reset(pos, source);
+            return check;
+        }
+        return null;
+    }
+
+    public static TargetedCell targetedCell(int pos, int color, float delay) {
+        return targetedCell(pos, delay);
+    }
+
+    public static TargetedCell targetedCell(int pos, float delay) {
+        if (scene != null) {
+            TargetedCell cell;
+            synchronized (TargetedCell.cells) {
+                if (TargetedCell.cells.containsKey(pos)) {
+                    cell = TargetedCell.cells.get(pos);
+                    cell.reset(pos, Actor.now() + delay);
+                    return cell;
+                }
+            }
+            cell = (TargetedCell) scene.targetedCells.recycle(TargetedCell.class);
+            cell.reset(pos, Actor.now() + delay);
+            return cell;
+        }
+        return null;
     }
 
     public static Ripple ripple(int pos) {

@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.items.rings;
 import java.util.ArrayList;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
@@ -54,9 +55,10 @@ public class RingOfKungfu extends Ring {
     }
 
     @Override
-    public void level(int value) {
+    public Item level(int value) {
         super.level(value);
         updateTargetHT();
+        return this;
     }
 
     private void updateTargetHT() {

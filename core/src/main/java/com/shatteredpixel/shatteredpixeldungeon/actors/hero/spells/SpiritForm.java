@@ -6,7 +6,7 @@
  * Copyright (C) 2014-2025 Evan Debenham
 * 
  * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2025-2025 yantianyv * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -41,6 +41,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SkeletonKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
@@ -250,6 +251,9 @@ public class SpiritForm extends ClericSpell {
 
         } else if (effect instanceof UnstableSpellbook) {
             ((UnstableSpellbook) effect).doReadEffect(Dungeon.hero);
+
+        } else if (effect instanceof SkeletonKey){
+            GameScene.selectCell(((SkeletonKey) effect).targeter);
         }
     }
 

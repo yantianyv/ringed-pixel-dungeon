@@ -76,6 +76,7 @@ public class CrystalGuardian extends Mob{
 			if (buff(PinCushion.class) != null){
 				buff(PinCushion.class).detach();
 			}
+			processSwarmIntel(false);
 			throwItems();
 			heal(5, this);
 			if (Dungeon.level.heroFOV[pos]) {

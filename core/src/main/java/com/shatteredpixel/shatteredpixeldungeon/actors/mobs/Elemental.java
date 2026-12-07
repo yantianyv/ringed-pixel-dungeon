@@ -24,6 +24,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
+import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -338,7 +339,7 @@ public abstract class Elemental extends Mob {
 
                     for (int i : PathFinder.NEIGHBOURS9) {
                         if (!Dungeon.level.solid[targetingPos + i]) {
-                            sprite.parent.addToBack(new TargetedCell(targetingPos + i, 0xFF0000));
+                            GameScene.targetedCell(targetingPos + i, 0xFF0000, TICK);
                         }
                     }
 

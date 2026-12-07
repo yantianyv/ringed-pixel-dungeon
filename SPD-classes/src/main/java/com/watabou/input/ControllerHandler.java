@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -33,7 +30,6 @@ import com.badlogic.gdx.controllers.ControllerMapping;
 import com.badlogic.gdx.controllers.Controllers;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.ui.Cursor;
-import com.watabou.utils.DeviceCompat;
 import com.watabou.utils.PointF;
 
 public class ControllerHandler implements ControllerListener {
@@ -68,9 +64,7 @@ public class ControllerHandler implements ControllerListener {
 	private static boolean failedInit = false;
 
 	public static boolean controllersSupported() {
-		if (DeviceCompat.isAndroid() && Gdx.app.getVersion() < 16) {
-			return false;
-		} else if (failedInit) {
+		if (failedInit) {
 			return false;
 		} else if (initialized){
 			return true;

@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,57 +18,52 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon.effects;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
-import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
-import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
-import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.watabou.gltextures.TextureCache;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
 
 public class CheckedCell extends Image {
+	
+	private float alpha;
+	private float delay;
+	
+	public CheckedCell() {
+		super( TextureCache.createSolid( 0xFF55AAFF ) );
+	}
 
-    private float alpha;
-    private float delay;
+	public void reset( int pos, int visSource ){
+		revive();
+		origin.set( 0.5f );
 
-    public CheckedCell(int pos) {
-        super(TextureCache.createSolid(0xFF55AAFF));
+		point( DungeonTilemap.tileToWorld( pos ).offset(
+				DungeonTilemap.SIZE / 2,
+				DungeonTilemap.SIZE / 2 ) );
 
-        origin.set(0.5f);
+		alpha = 0.8f;
+		scale.set( DungeonTilemap.SIZE * alpha );
 
-        point(DungeonTilemap.tileToWorld(pos).offset(
-                DungeonTilemap.SIZE / 2,
-                DungeonTilemap.SIZE / 2));
-
-        alpha = 0.8f;
-    }
-
-    public CheckedCell(int pos, int visSource) {
-        this(pos);
-        delay = (Dungeon.level.trueDistance(pos, visSource) - 1f);
-        //steadily accelerates as distance increases
-        if (delay > 0) {
-            delay = (float) Math.pow(delay, 0.67f) / 10f;
-            alpha(0);
-        }
-        Char ch = Actor.findChar(pos);
-        if (ch instanceof Mob) {
-            ((Mob) ch).beFound();
-        }
-    }
-
-    @Override
-    public void update() {
-        if ((delay -= Game.elapsed) > 0) {
-            alpha(0);
-        } else if ((alpha -= Game.elapsed) > 0) {
-            alpha(alpha);
-            scale.set(DungeonTilemap.SIZE * alpha);
-        } else {
-            killAndErase();
-        }
-    }
+		delay = (Dungeon.level.trueDistance(pos, visSource)-1f);
+		//delay steadily accelerates as distance increases
+		if (delay > 0) {
+			delay = (float)Math.pow(delay, 0.67f)/10f;
+			alpha( 0 );
+		}
+	}
+	
+	@Override
+	public void update() {
+		if ((delay -= Game.elapsed) > 0){
+			alpha( 0 );
+		} else if ((alpha -= Game.elapsed) > 0) {
+			alpha( alpha );
+			scale.set( DungeonTilemap.SIZE * alpha );
+		} else {
+			kill();
+		}
+	}
 }

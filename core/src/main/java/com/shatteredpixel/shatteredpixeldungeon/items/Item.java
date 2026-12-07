@@ -403,10 +403,15 @@ public String ad_mod = "default";
         }
     }
 
-    public void level(int value) {
+    public Item level(int value) {
         level = value;
 
         updateQuickslot();
+        return this;
+    }
+
+    public float pickupDelay() {
+        return 1f;
     }
 
     public Item upgrade() {

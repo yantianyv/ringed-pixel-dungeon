@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -71,21 +68,19 @@ public class Charm extends FlavourBuff {
 	public boolean ignoreNextHit = false;
 
 	public void recover(Object src) {
-		if (ignoreHeroAllies && src instanceof Char) {
-			if (src != Dungeon.hero && ((Char) src).alignment == Char.Alignment.ALLY) {
+		if (ignoreHeroAllies && src instanceof Char){
+			if (src != Dungeon.hero && ((Char) src).alignment == Char.Alignment.ALLY){
 				return;
 			}
 		}
 
-		if (ignoreNextHit) {
+		if (ignoreNextHit){
 			ignoreNextHit = false;
 			return;
 		}
 		spend(-5f);
-		if (cooldown() <= 0) {
+		if (cooldown() <= 0){
 			detach();
 		}
 	}
-	
-	
 }

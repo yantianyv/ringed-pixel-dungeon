@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +18,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
@@ -36,126 +34,113 @@ import com.watabou.utils.PlatformSupport;
 public class ShatteredPixelDungeon extends Game {
 
 	//rankings from v1.2.3 and older use a different score formula, so this reference is kept
+	public static final int v2_4_2 = 782;
 	public static final int v1_2_3 = 628;
 
-	//savegames from versions older than v2.4.2 are no longer supported, and data from them is ignored
-	public static final int v2_4_2 = 782;
-	public static final int v2_5_4 = 802;
-
-    public static final int v3_0_2 = 833;
+	//savegames from versions older than v3.1.1 are no longer supported, and data from them is ignored
 	public static final int v3_1_1 = 850;
-	public static final int v3_2_0 = 859;
+	public static final int v3_2_1 = 861; //last version for Android 4.4- and Java 8
+	public static final int v3_2_5 = 877;
+	public static final int v3_3_0 = 883;
 
-    public ShatteredPixelDungeon(PlatformSupport platform) {
-        super(sceneClass == null ? WelcomeScene.class : sceneClass, platform);
+	//starting here we are doing 2 version codes per public update, so use code-1 to get both
+	public static final int v4_0_0 = 911;
+	
+	public ShatteredPixelDungeon( PlatformSupport platform ) {
+		super( sceneClass == null ? WelcomeScene.class : sceneClass, platform );
 
-		//pre-v2.5.3
+		//pre-v3.3.0
 		com.watabou.utils.Bundle.addAlias(
-				com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDetectMagic.class,
-				"com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDisarming" );
+				com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey.class,
+				"com.shatteredpixel.shatteredpixeldungeon.items.keys.SkeletonKey" );
 
-		//pre-v2.5.2
-		com.watabou.utils.Bundle.addAlias(
-				com.shatteredpixel.shatteredpixeldungeon.items.bombs.FlashBangBomb.class,
-				"com.shatteredpixel.shatteredpixeldungeon.items.bombs.ShockBomb" );
-		com.watabou.utils.Bundle.addAlias(
-				com.shatteredpixel.shatteredpixeldungeon.items.bombs.SmokeBomb.class,
-				"com.shatteredpixel.shatteredpixeldungeon.items.bombs.Flashbang" );
-
-		//pre-v2.5.0
-		com.watabou.utils.Bundle.addAlias(
-				com.shatteredpixel.shatteredpixeldungeon.actors.mobs.MobSpawner.class,
-				"com.shatteredpixel.shatteredpixeldungeon.levels.Level$Respawner" );
-		com.watabou.utils.Bundle.addAlias(
-				com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invulnerability.class,
-				"com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AnkhInvulnerability" );
 	}
 	
 	@Override
 	public void create() {
 		super.create();
 
-        updateSystemUI();
-        SPDAction.loadBindings();
+		updateSystemUI();
+		SPDAction.loadBindings();
+		
+		Music.INSTANCE.enable( SPDSettings.music() );
+		Music.INSTANCE.volume( SPDSettings.musicVol()*SPDSettings.musicVol()/100f );
+		Sample.INSTANCE.enable( SPDSettings.soundFx() );
+		Sample.INSTANCE.volume( SPDSettings.SFXVol()*SPDSettings.SFXVol()/100f );
 
-        Music.INSTANCE.enable(SPDSettings.music());
-        Music.INSTANCE.volume(SPDSettings.musicVol() * SPDSettings.musicVol() / 100f);
-        Sample.INSTANCE.enable(SPDSettings.soundFx());
-        Sample.INSTANCE.volume(SPDSettings.SFXVol() * SPDSettings.SFXVol() / 100f);
+		Sample.INSTANCE.load( Assets.Sounds.all );
+		
+	}
 
-        Sample.INSTANCE.load(Assets.Sounds.all);
+	@Override
+	public void finish() {
+		if (!DeviceCompat.isiOS()) {
+			super.finish();
+		} else {
+			//can't exit on iOS (Apple guidelines), so just go to title screen
+			switchScene(TitleScene.class);
+		}
+	}
 
-    }
+	public static void switchNoFade(Class<? extends PixelScene> c){
+		switchNoFade(c, null);
+	}
 
-    @Override
-    public void finish() {
-        if (!DeviceCompat.isiOS()) {
-            super.finish();
-        } else {
-            //can't exit on iOS (Apple guidelines), so just go to title screen
-            switchScene(TitleScene.class);
-        }
-    }
+	public static void switchNoFade(Class<? extends PixelScene> c, SceneChangeCallback callback) {
+		PixelScene.noFade = true;
+		switchScene( c, callback );
+	}
+	
+	public static void seamlessResetScene(SceneChangeCallback callback) {
+		if (scene() instanceof PixelScene){
+			((PixelScene) scene()).saveWindows();
+			switchNoFade((Class<? extends PixelScene>) sceneClass, callback );
+		} else {
+			resetScene();
+		}
+	}
+	
+	public static void seamlessResetScene(){
+		seamlessResetScene(null);
+	}
+	
+	@Override
+	protected void switchScene() {
+		super.switchScene();
+		if (scene instanceof PixelScene){
+			((PixelScene) scene).restoreWindows();
+		}
+	}
+	
+	@Override
+	public void resize( int width, int height ) {
+		if (width == 0 || height == 0){
+			return;
+		}
 
-    public static void switchNoFade(Class<? extends PixelScene> c) {
-        switchNoFade(c, null);
-    }
+		if (scene instanceof PixelScene &&
+				(height != Game.height || width != Game.width)) {
+			PixelScene.noFade = true;
+			((PixelScene) scene).saveWindows();
+		}
 
-    public static void switchNoFade(Class<? extends PixelScene> c, SceneChangeCallback callback) {
-        PixelScene.noFade = true;
-        switchScene(c, callback);
-    }
+		super.resize( width, height );
 
-    public static void seamlessResetScene(SceneChangeCallback callback) {
-        if (scene() instanceof PixelScene) {
-            ((PixelScene) scene()).saveWindows();
-            switchNoFade((Class<? extends PixelScene>) sceneClass, callback);
-        } else {
-            resetScene();
-        }
-    }
+		updateDisplaySize();
 
-    public static void seamlessResetScene() {
-        seamlessResetScene(null);
-    }
+	}
+	
+	@Override
+	public void destroy(){
+		super.destroy();
+		GameScene.endActorThread();
+	}
+	
+	public void updateDisplaySize(){
+		platform.updateDisplaySize();
+	}
 
-    @Override
-    protected void switchScene() {
-        super.switchScene();
-        if (scene instanceof PixelScene) {
-            ((PixelScene) scene).restoreWindows();
-        }
-    }
-
-    @Override
-    public void resize(int width, int height) {
-        if (width == 0 || height == 0) {
-            return;
-        }
-
-        if (scene instanceof PixelScene
-                && (height != Game.height || width != Game.width)) {
-            PixelScene.noFade = true;
-            ((PixelScene) scene).saveWindows();
-        }
-
-        super.resize(width, height);
-
-        updateDisplaySize();
-
-    }
-
-    @Override
-    public void destroy() {
-        super.destroy();
-        GameScene.endActorThread();
-    }
-
-    public void updateDisplaySize() {
-        platform.updateDisplaySize();
-    }
-
-    public static void updateSystemUI() {
-        platform.updateSystemUI();
-    }
+	public static void updateSystemUI() {
+		platform.updateSystemUI();
+	}
 }

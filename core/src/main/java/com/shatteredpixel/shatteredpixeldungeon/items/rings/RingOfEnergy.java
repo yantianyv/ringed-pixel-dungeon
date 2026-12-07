@@ -75,6 +75,10 @@ public class RingOfEnergy extends Ring {
         return bonus;
     }
 
+    public static float rechargeSpeedMultiplier(Char target) {
+        return artifactChargeMultiplier(target);
+    }
+
     public static float artifactChargeMultiplier(Char target) {
         float bonus = (float) Math.pow(1.1, getBuffedBonus(target, Energy.class));
 

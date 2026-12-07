@@ -89,6 +89,11 @@ public class Healing extends Buff {
         return heal;
     }
 
+    public void setHeal(int amount, float percentPerTick, int flatPerTick, boolean applyVialEffect) {
+        setHeal(amount, percentPerTick, flatPerTick);
+        if (applyVialEffect) applyVialEffect();
+    }
+
     public void setHeal(int amount, float percentPerTick, int flatPerTick) {
         //multiple sources of healing do not overlap, but do combine the best of their properties
         healingLeft = Math.max(healingLeft, amount);

@@ -43,6 +43,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barkskin;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfAggression;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Vorpal;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ChampionEnemy;
@@ -104,14 +106,15 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Brute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalSpire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Elemental;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollGeomancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
-import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.effects.Splash;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.ShadowParticle;
 import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -136,7 +139,6 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRetributio
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfChallenge;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfPsionicBlast;
-import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfAggression;
 import com.shatteredpixel.shatteredpixeldungeon.items.trinkets.FerretTuft;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfBlastWave;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
@@ -173,6 +175,7 @@ import com.watabou.utils.BArray;
 import com.watabou.utils.Bundlable;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.PathFinder;
+import com.watabou.utils.PointF;
 import com.watabou.utils.Random;
 
 public abstract class Char extends Actor {
@@ -920,6 +923,29 @@ public abstract class Char extends Actor {
     private int cachedShield = 0;
     public boolean needsShieldUpdate = true;
 
+    //incoming DOT 缓存（上游 v4）：Buff.DOTbuff 系（Bleeding/Ooze/Corrosion 等）共用
+    protected int cachedIncomingDOT = 0;
+    public boolean needsIncomingDOTUpdate = true;
+
+    public int incomingDOT(){
+        if (!needsIncomingDOTUpdate){
+            return cachedIncomingDOT;
+        }
+
+        cachedIncomingDOT = 0;
+        for (Buff b : buffs()){
+            if (b instanceof Buff.DOTbuff){
+                cachedIncomingDOT += Math.round(resist(b.getClass()) * ((Buff.DOTbuff) b).totalIncomingDMG());
+            }
+        }
+        for (ChampionEnemy buff : buffs(ChampionEnemy.class)){
+            cachedIncomingDOT = (int) Math.ceil(cachedIncomingDOT * buff.damageTakenFactor());
+        }
+
+        needsIncomingDOTUpdate = false;
+        return cachedIncomingDOT;
+    }
+
     public int shielding() {
         if (!needsShieldUpdate) {
             return cachedShield;
@@ -1029,20 +1055,22 @@ public abstract class Char extends Actor {
             damage *= 1.25f;
         }
 
-        if (buff(Sickle.HarvestBleedTracker.class) != null) {
-            buff(Sickle.HarvestBleedTracker.class).detach();
-
-            if (!isImmune(Bleeding.class)) {
-                Bleeding b = buff(Bleeding.class);
-                if (b == null) {
-                    b = new Bleeding();
-                }
-                b.announced = false;
-                b.set(dmg, Sickle.HarvestBleedTracker.class);
-                b.attachTo(this);
-                sprite.showStatus(CharSprite.WARNING, Messages.titleCase(b.name()) + " " + (int) b.level());
-                return;
+        //two separate things can convert dmg to bleed, we handle that here
+        //we do this before modifiers are applied back to dmg as we don't want to stack them twice (from this and bleed)
+        float bleedAmt = 0;
+        Class bleedSrc = null;
+        if (src instanceof Char && ((Char) src).buff(Sickle.HarvestBleedTracker.class) != null){
+            if (!isImmune(Bleeding.class)){
+                bleedAmt = dmg;
+                bleedSrc = Sickle.HarvestBleedTracker.class;
             }
+            ((Char) src).buff(Sickle.HarvestBleedTracker.class).detach();
+        } else if (src instanceof Char && ((Char) src).buff(Vorpal.VorpalTracker.class) != null){
+            if (!isImmune(Bleeding.class)){
+                bleedAmt = ((Char) src).buff(Vorpal.VorpalTracker.class).powerMulti*(2+dmg/2f);
+                bleedSrc = Vorpal.class;
+            }
+            ((Char) src).buff(Vorpal.VorpalTracker.class).detach();
         }
 
         Class<?> srcClass = src.getClass();
@@ -1086,12 +1114,30 @@ public abstract class Char extends Actor {
 			shield.activate();
 		}
 
+		//cancel bleed if the vorpal hit is going to kill
+		if (bleedSrc == Vorpal.class && dmg > (shielding() + HP)){
+			bleedAmt = 0;
+		}
+
+		if (bleedAmt > 0){
+			Bleeding b = buff(Bleeding.class);
+			if (b == null){
+				b = new Bleeding();
+			}
+			b.announced = false;
+			b.attachTo(this);
+			b.set(bleedAmt, bleedSrc);
+			sprite.showStatus(CharSprite.WARNING, Messages.titleCase(b.name()) + " " + dmg);
+			Splash.at( sprite.center(), -PointF.PI / 2, PointF.PI / 6, sprite.blood(), 10 );
+			return;
+		}
+
 		int shielded = dmg;
 		dmg = ShieldBuff.processDamage(this, dmg, src);
 		shielded -= dmg;
 		HP -= dmg;
 
-		if (HP > 0 && buff(Grim.GrimTracker.class) != null){
+		if (HP > 0 && src instanceof Char && ((Char) src).buff(Grim.GrimTracker.class) != null){
 
             float finalChance = buff(Grim.GrimTracker.class).maxChance;
             finalChance *= (float) Math.pow(((HT - HP) / (float) HT), 2);
@@ -1592,6 +1638,7 @@ public abstract class Char extends Actor {
         LARGE,
         IMMOVABLE(new HashSet<Class>(),
                 new HashSet<Class>(Arrays.asList(Vertigo.class))),
+        OBJECT,
         //A character that acts in an unchanging manner. immune to AI state debuffs or stuns/slows
         STATIC(new HashSet<Class>(),
                 new HashSet<Class>(Arrays.asList(AllyBuff.class, Dread.class, Terror.class, Amok.class, Charm.class, Sleep.class,

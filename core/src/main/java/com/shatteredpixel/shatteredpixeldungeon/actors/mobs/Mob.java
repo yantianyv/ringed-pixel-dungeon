@@ -53,6 +53,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MonkEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Preparation;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Sleep;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.SoulMark;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.SwarmIntelTracker;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Terror;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
@@ -77,6 +78,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Gold;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.BloomingRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
@@ -96,17 +98,22 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart
 import com.shatteredpixel.shatteredpixeldungeon.journal.Bestiary;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.Chasm;
 import com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Swiftthistle;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
+import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.noosa.tweeners.AlphaTweener;
 import com.watabou.utils.Bundle;
+import com.watabou.utils.GameMath;
 import com.watabou.utils.PathFinder;
+import com.watabou.utils.PointF;
 import com.watabou.utils.Random;
 import com.watabou.utils.Reflection;
 
@@ -124,6 +131,7 @@ public abstract class Mob extends Char {
     public AiState FLEEING = new Fleeing();
     public AiState PASSIVE = new Passive();
     public AiState ESCAPING = new Escaping();
+
 
     public AiState state = SLEEPING;
 
@@ -1284,6 +1292,11 @@ public abstract class Mob extends Char {
     }
 
     protected class Sleeping implements AiState {
+        //chance is 1 in (distance + stealth)
+        protected float detectionChance( Char enemy ){
+            return 1 / (distance( enemy ) + enemy.stealth());
+        }
+
 
         public static final String TAG = "SLEEPING";
 
@@ -1367,6 +1380,11 @@ public abstract class Mob extends Char {
     }
 
     protected class Wandering implements AiState {
+        //chance is 1 in (distance/2 + stealth)
+        protected float detectionChance( Char enemy ){
+            return 1 / (distance( enemy ) / 2f + enemy.stealth());
+        }
+
 
         public static final String TAG = "WANDERING";
 
@@ -1426,6 +1444,31 @@ public abstract class Mob extends Char {
     }
 
     //we keep a list of characters we were recently hit by, so we can switch targets if needed
+    private float timeSeenAt = Float.MAX_VALUE;
+
+    protected void processSwarmIntel(boolean enemyInFOV) {
+        if (alignment == Alignment.ENEMY && state == HUNTING
+                && Dungeon.isChallenged(Challenges.SWARM_INTELLIGENCE)
+                && enemyInFOV && enemy != null && enemy.alignment == Alignment.ALLY) {
+            if (timeSeenAt >= now()) timeSeenAt = now() - 1;
+            int range = swarmAlertRange();
+            for (Mob mob : Dungeon.level.mobs) {
+                if (mob.alignment == Alignment.ENEMY && mob.paralysed <= 0
+                        && Dungeon.level.distance(pos, mob.pos) <= range
+                        && mob.state != mob.HUNTING) {
+                    mob.beckon(enemy.pos);
+                }
+            }
+            Buff.affect(Dungeon.hero, SwarmIntelTracker.class);
+        } else {
+            timeSeenAt = Float.MAX_VALUE;
+        }
+    }
+
+    public int swarmAlertRange() {
+        return Math.min(12, 2 * (int)Math.max(now() - timeSeenAt, 0));
+    }
+
     protected ArrayList<Char> recentlyAttackedBy = new ArrayList<>();
 
     protected class Hunting implements AiState {
@@ -1508,6 +1551,62 @@ public abstract class Mob extends Char {
                 }
             }
         }
+
+		protected boolean handleRecentAttackers(){
+			boolean swapped = false;
+			if (!recentlyAttackedBy.isEmpty()){
+				for (Char ch : recentlyAttackedBy){
+					if (ch != null && ch.isActive() && Actor.chars().contains(ch) && alignment != ch.alignment && fieldOfView[ch.pos] && ch.invisible == 0 && !isCharmedBy(ch)) {
+						if (canAttack(ch) || enemy == null || Dungeon.level.distance(pos, ch.pos) < Dungeon.level.distance(pos, enemy.pos)) {
+							enemy = ch;
+							target = ch.pos;
+							swapped = true;
+						}
+					}
+				}
+				recentlyAttackedBy.clear();
+			}
+			return swapped;
+		}
+
+		//Try to switch targets to another enemy that is closer or reachable
+		//unless we have already done that and still can't move toward them, then move on.
+		protected boolean handleUnreachableTarget(boolean enemyInFOV, boolean justAlerted){
+
+			//if we are large, and being attacked by an unreachable enemy out of FOV
+			// then try to 'side-step' a bit vs. a path to them, to try and put them into view
+			if (enemy != null && hasProp(Mob.this, Property.LARGE) && !enemyInFOV && justAlerted) {
+
+				PathFinder.buildDistanceMap(enemy.pos, Dungeon.level.passable, 8);
+				for (int i : PathFinder.NEIGHBOURS8) {
+					if (Dungeon.level.openSpace[pos + i] && PathFinder.distance[pos + i] <= PathFinder.distance[pos]) {
+						target = pos + i;
+						return true;
+					}
+				}
+			};
+
+			if (!recursing) {
+				Char oldEnemy = enemy;
+				enemy = null;
+				enemy = chooseEnemy();
+				if (enemy != null && enemy != oldEnemy) {
+					recursing = true;
+					boolean result = act(enemyInFOV, justAlerted);
+					recursing = false;
+					return result;
+				}
+			}
+
+			spend( TICK );
+			if (!enemyInFOV) {
+				sprite.showLost();
+				state = WANDERING;
+				target = ((Mob.Wandering)WANDERING).randomDestination();
+			}
+			return true;
+		}
+
     }
 
     protected class Fleeing implements AiState {
@@ -1738,4 +1837,209 @@ public abstract class Mob extends Char {
     public static void clearHeldAllies() {
         heldAllies.clear();
     }
+
+	//上游 v4 潜行玩法（矮人金库）：金库怪调用
+	public AiState INVESTIGATING = new Investigating();
+	public boolean usingStealthGamePlay = false;
+	public int investigatingTurns = 0;
+	public int previousPos = -1;
+
+	protected class Investigating extends Wandering {
+
+		public static final String TAG	= "INVESTIGATING";
+
+		@Override
+		public boolean act(boolean enemyInFOV, boolean justAlerted) {
+			if (enemyInFOV){
+				target = enemy.pos;
+			} else {
+				//we lose our target BEFORE reaching their last known position
+				if (Dungeon.level.distance(pos, target) <= 1){
+					sprite.showLost();
+					state = WANDERING;
+					target = ((Mob.Wandering)WANDERING).randomDestination();
+					spend( TICK );
+					return true;
+				}
+			}
+			return super.act(enemyInFOV, justAlerted);
+		}
+
+		//same detection chance as wandering
+
+	}
+
+	// *** Alternative investigating, wandering, and sleeping behaviour for stealth gameplay ***
+	// Currently exclusively used in the dwarven vault
+
+	//swaps AI logic for stealth gameplay.
+	// This is persisted over save/load, mobs with custom AI logic may need to override this
+	public void activateSteathGameplayBehaviour(){
+		if (!usingStealthGamePlay) {
+			usingStealthGamePlay = true;
+			AiState oldInvestigate = INVESTIGATING;
+			INVESTIGATING = new StealthGameplayInvestigating();
+			if (state == oldInvestigate) {
+				state = INVESTIGATING;
+			}
+
+			AiState oldWander = WANDERING;
+			WANDERING = new StealthGameplayWandering();
+			if (state == oldWander) {
+				state = WANDERING;
+			}
+
+			AiState oldSleep = SLEEPING;
+			SLEEPING = new StealthGameplaySleeping();
+			if (state == oldSleep){
+				state = SLEEPING;
+			}
+		}
+	}
+
+	protected class StealthGameplayInvestigating extends Investigating {
+
+		@Override
+		public boolean act(boolean enemyInFOV, boolean justAlerted) {
+			if (enemyInFOV){
+				investigatingTurns++;
+			} else {
+				investigatingTurns = 0;
+			}
+			return super.act(enemyInFOV, justAlerted);
+		}
+
+		@Override
+		//chance is 1 in (distance/2 + stealth) at base (classic wandering), but reduced if enemy was only just seen
+		protected float detectionChance( Char enemy ){
+			float chance = 1 / (distance( enemy ) / 2f + enemy.stealth());
+			if (investigatingTurns == 1 && chance <= 1){
+				chance -= 0.33f;
+			}
+			return chance;
+		}
+	}
+
+	public void setupStealthGameplayWanderPositions(int[] wanderPositions, int startingIdx){
+		this.wanderPositions = wanderPositions;
+		wanderPosIdx = startingIdx;
+	}
+
+	//in stealth gameplay mobs wander to more consistent pre-determined locations
+	private int wanderPosIdx = 0;
+	private int[] wanderPositions;
+
+	protected class StealthGameplayWandering extends Wandering {
+
+		@Override
+		public boolean act(boolean enemyInFOV, boolean justAlerted) {
+			return super.act(enemyInFOV, justAlerted);
+		}
+
+		@Override
+		protected float detectionChance( Char enemy ){
+			//defaults to 1 in (distance + stealth) (classic sleeping detection)
+			if (!Dungeon.level.adjacent(pos, previousPos)){
+				return 1 / (distance( enemy ) + enemy.stealth());
+			}
+
+			float movementDir = PointF.angle(Dungeon.level.cellToPoint(previousPos), Dungeon.level.cellToPoint(pos))/PointF.G2R;;
+			float enemyDir = PointF.angle(Dungeon.level.cellToPoint(pos), Dungeon.level.cellToPoint(enemy.pos))/PointF.G2R;
+			//classic wandering detection if enemy is touching a 75 degree cone of vision and within 6 tiles
+			if (Math.abs(enemyDir - movementDir) <= 37.5f && Dungeon.level.distance(pos, enemy.pos) <= 6){
+				return 1 / (distance( enemy ) / 2f + enemy.stealth());
+			//classic sleeping (i.e. default) detection if enemy is touching a 150 degree vision cone
+			} else if (Math.abs(enemyDir - movementDir) <= 75f){
+				return 1 / (distance( enemy ) + enemy.stealth());
+			//otherwise uses very low chance detection (1/8 at 2 tiles, 0% at 3+)
+			} else {
+				float chance = 1 / (float)Math.pow((distance( enemy ) + enemy.stealth()), 3);
+				if (chance < 0.1f){
+					return 0;
+				} else {
+					return chance;
+				}
+			}
+		}
+
+		@Override
+		protected boolean noticeEnemy() {
+			super.noticeEnemy();
+			alerted = false;
+			state = INVESTIGATING;
+			investigatingTurns = 0;
+			sprite.showInvestigate();
+			spend(TICK);
+			//hero must know if they are detected
+			if (!Dungeon.level.heroFOV[pos]){
+				Buff.affect(Dungeon.hero, TalismanOfForesight.CharAwareness.class, 1f).charID = id();
+			}
+			return true;
+		}
+
+		@Override
+		protected int randomDestination() {
+			//stay still by default if given no other wandering behaviour
+			if (wanderPositions == null){
+				wanderPositions = new int[1];
+				wanderPositions[0] = pos;
+			}
+
+			int wanderPos = wanderPositions[wanderPosIdx];
+			if (wanderPos == pos) {
+				if (wanderPositions.length > 1) {
+					wanderPosIdx++;
+					if (wanderPosIdx == wanderPositions.length) {
+						wanderPosIdx = 0;
+					}
+					wanderPos = wanderPositions[wanderPosIdx];
+				} else {
+					//reset this, representing the mob looking around in place
+					previousPos = pos;
+					sprite.idle();
+				}
+			}
+			return wanderPos;
+		}
+	}
+
+	protected class StealthGameplaySleeping extends Sleeping {
+
+		@Override
+		public boolean act(boolean enemyInFOV, boolean justAlerted) {
+			//stay still by default if given no other wandering behaviour
+			if (wanderPositions == null){
+				wanderPositions = new int[1];
+				wanderPositions[0] = pos;
+			}
+			return super.act(enemyInFOV, justAlerted);
+		}
+
+		protected void awaken(boolean enemyInFOV) {
+			super.awaken(enemyInFOV);
+			if (state == HUNTING){
+				alerted = false;
+				state = INVESTIGATING;
+				investigatingTurns = 0;
+				sprite.showInvestigate();
+				//hero must know if they are detected
+				if (!Dungeon.level.heroFOV[pos]){
+					Buff.affect(Dungeon.hero, TalismanOfForesight.CharAwareness.class, 1f).charID = id();
+				}
+			}
+		}
+
+		//chance is 1 in (distance + stealth)^2
+		//set to 0 if below 10% (usually happens at 4+ distance)
+		@Override
+		protected float detectionChance( Char enemy ){
+			float chance = 1 / (float)Math.pow((distance( enemy ) + enemy.stealth()), 2);
+			if (chance < 0.1f){
+				return 0;
+			} else {
+				return chance;
+			}
+		}
+	}
+
 }

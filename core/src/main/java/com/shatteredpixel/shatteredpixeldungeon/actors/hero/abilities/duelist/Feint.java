@@ -6,7 +6,7 @@
  * Copyright (C) 2014-2025 Evan Debenham
 * 
  * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2025-2025 yantianyv * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -59,7 +59,9 @@ public class Feint extends ArmorAbility {
 
     {
         baseChargeUse = 50;
-    }
+    }	{
+		baseChargeUse = 35;
+	}
 
 	@Override
 	public int icon() {
@@ -119,7 +121,26 @@ public class Feint extends ArmorAbility {
 
         AfterImage image = new AfterImage();
         image.pos = hero.pos;
-        GameScene.add(image, 1);
+        GameScene.add(image, 1);		hero.busy();
+		Sample.INSTANCE.play(Assets.Sounds.MISS);
+		hero.sprite.jump(hero.pos, target, 0, 0.1f, new Callback() {
+			@Override
+			public void call() {
+				if (Dungeon.level.map[hero.pos] == Terrain.OPEN_DOOR) {
+					Door.leave( hero.pos );
+				}
+				hero.pos = target;
+				Dungeon.level.occupyCell(hero);
+				Invisibility.dispel();
+				hero.next();
+			}
+		});
+		hero.spend(1f);
+
+
+		image.pos = hero.pos;
+		GameScene.add(image);
+		image.syncToHero(hero);
 
         int imageAttackPos;
         Char enemyTarget = TargetHealthIndicator.instance.target();
@@ -147,6 +168,12 @@ public class Feint extends ArmorAbility {
                 m.aggro(image);
             }
         }
+	for (Mob m : Dungeon.level.mobs.toArray( new Mob[0] )){
+			if ((m.isTargeting(hero) && m.state == m.HUNTING) ||
+					(m.alignment == Char.Alignment.ENEMY && m.state != m.PASSIVE && m.state != m.SLEEPING && Dungeon.level.distance(m.pos, image.pos) <= 2)){
+				m.aggro(image);
+			}
+		}
 
         armor.charge -= chargeUse(hero);
         Item.updateQuickslot();
@@ -178,6 +205,16 @@ public class Feint extends ArmorAbility {
         public boolean canInteract(Char c) {
             return false;
         }
+	@Override
+		public String name() {
+			return ""; //shouldn't be examinable
+		}
+
+		@Override
+		public String description() {
+			return ""; //shouldn't be examinable
+		}
+
 
         @Override
         protected boolean act() {
@@ -186,8 +223,14 @@ public class Feint extends ArmorAbility {
             return true;
         }
 
+        public void syncToHero(Hero hero){
+            if (cooldown() != hero.cooldown()){
+                spendConstant(hero.cooldown() - cooldown());
+            }
+        }
+
         @Override
-        public void damage(int dmg, Object src) {
+        public void damage( int dmg, Object src ) {
 
         }
 

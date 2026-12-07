@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,11 +18,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-
+import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.ArcaneResin;
@@ -56,8 +52,6 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfIc
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfMight;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfToxicEssence;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion;
-import com.shatteredpixel.shatteredpixeldungeon.items.rings.OriginGem;
-import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Alchemize;
@@ -85,231 +79,252 @@ import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.PointerArea;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.Reflection;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+
 public class QuickRecipe extends Component {
+	
+	private ArrayList<Item> ingredients;
+	
+	private ArrayList<ItemSlot> inputs;
+	private QuickRecipe.arrow arrow;
+	private ItemSlot output;
+	
+	public QuickRecipe(Recipe.SimpleRecipe r){
+		this(r, r.getIngredients(), r.sampleOutput(null));
+	}
+	
+	public QuickRecipe(Recipe r, ArrayList<Item> inputs, final Item output) {
+		
+		ingredients = inputs;
+		int cost = r.cost(inputs);
+		boolean hasInputs = true;
+		this.inputs = new ArrayList<>();
+		for (final Item in : inputs) {
+			anonymize(in);
+			ItemSlot curr;
+			curr = new ItemSlot(in) {
+				{
+					hotArea.blockLevel = PointerArea.NEVER_BLOCK;
+				}
 
-    private ArrayList<Item> ingredients;
+				@Override
+				protected void onPointerDown() {
+					sprite.brightness(1.5f);
+					Sample.INSTANCE.play( Assets.Sounds.CLICK );
+				}
 
-    private ArrayList<ItemSlot> inputs;
-    private QuickRecipe.arrow arrow;
-    private ItemSlot output;
+				@Override
+				protected void onPointerUp() {
+					sprite.resetColor();
+				}
 
-    public QuickRecipe(Recipe.SimpleRecipe r) {
-        this(r, r.getIngredients(), r.sampleOutput(null));
-    }
+				@Override
+				protected void onClick() {
+					ShatteredPixelDungeon.scene().addToFront(new WndInfoItem(in));
+				}
+			};
 
-    public QuickRecipe(Recipe r, ArrayList<Item> inputs, final Item output) {
+			int quantity = 0;
+			if (Dungeon.hero != null) {
+				ArrayList<Item> similar = Dungeon.hero.belongings.getAllSimilar(in);
+				for (Item sim : similar) {
+					//if we are looking for a specific item, it must be IDed
+					if (sim.getClass() != in.getClass() || sim.isIdentified())
+						quantity += sim.quantity();
+				}
+				if (quantity < in.quantity()) {
+					curr.sprite.alpha(0.3f);
+					hasInputs = false;
+				}
+			} else {
+				hasInputs = false;
+			}
 
-        ingredients = inputs;
-        int cost = r.cost(inputs);
-        boolean hasInputs = true;
-        this.inputs = new ArrayList<>();
-        for (final Item in : inputs) {
-            anonymize(in);
-            ItemSlot curr;
-            curr = new ItemSlot(in) {
-                {
-                    hotArea.blockLevel = PointerArea.NEVER_BLOCK;
-                }
+			curr.showExtraInfo(false);
+			add(curr);
+			this.inputs.add(curr);
+		}
+		
+		if (cost > 0) {
+			arrow = new arrow(Icons.get(Icons.ARROW), cost);
+			arrow.hardlightText(0x44CCFF);
+		} else {
+			arrow = new arrow(Icons.get(Icons.ARROW));
+		}
+		if (hasInputs) {
+			arrow.icon.tint(1, 1, 0, 1);
+			if (!(ShatteredPixelDungeon.scene() instanceof AlchemyScene)) {
+				arrow.enable(false);
+			}
+		} else {
+			arrow.icon.color(0, 0, 0);
+			arrow.enable(false);
+		}
+		add(arrow);
+		
+		anonymize(output);
+		this.output = new ItemSlot(output){
 
-                @Override
-                protected void onClick() {
-                    ShatteredPixelDungeon.scene().addToFront(new WndInfoItem(in));
-                }
-            };
+			@Override
+			protected void onPointerDown() {
+				sprite.brightness(1.5f);
+				Sample.INSTANCE.play( Assets.Sounds.CLICK );
+			}
 
-            int quantity = 0;
-            if (Dungeon.hero != null) {
-                ArrayList<Item> similar = Dungeon.hero.belongings.getAllSimilar(in);
-                for (Item sim : similar) {
-                    //if we are looking for a specific item, it must be IDed
-                    if (sim.getClass() != in.getClass() || sim.isIdentified()) {
-                        quantity += sim.quantity();
-                    }
-                }
-                if (quantity < in.quantity()) {
-                    curr.sprite.alpha(0.3f);
-                    hasInputs = false;
-                }
-            } else {
-                hasInputs = false;
-            }
+			@Override
+			protected void onPointerUp() {
+				sprite.resetColor();
+			}
 
-            curr.showExtraInfo(false);
-            add(curr);
-            this.inputs.add(curr);
-        }
+			@Override
+			protected void onClick() {
+				ShatteredPixelDungeon.scene().addToFront(new WndInfoItem(output));
+			}
+		};
+		if (Dungeon.hero != null && !hasInputs){
+			this.output.sprite.alpha(0.3f);
+		}
+		this.output.showExtraInfo(false);
+		add(this.output);
+		
+		layout();
+	}
+	
+	@Override
+	protected void layout() {
+		
+		height = 16;
+		width = 0;
 
-        if (cost > 0) {
-            arrow = new arrow(Icons.get(Icons.ARROW), cost);
-            arrow.hardlightText(0x44CCFF);
-        } else {
-            arrow = new arrow(Icons.get(Icons.ARROW));
-        }
-        if (hasInputs) {
-            arrow.icon.tint(1, 1, 0, 1);
-            if (!(ShatteredPixelDungeon.scene() instanceof AlchemyScene)) {
-                arrow.enable(false);
-            }
-        } else {
-            arrow.icon.color(0, 0, 0);
-            arrow.enable(false);
-        }
-        add(arrow);
+		int padding = inputs.size() == 1 ? 8 : 0;
 
-        anonymize(output);
-        this.output = new ItemSlot(output) {
-            @Override
-            protected void onClick() {
-                ShatteredPixelDungeon.scene().addToFront(new WndInfoItem(output));
-            }
-        };
-        if (Dungeon.hero != null && !hasInputs) {
-            this.output.sprite.alpha(0.3f);
-        }
-        this.output.showExtraInfo(false);
-        add(this.output);
+		for (ItemSlot item : inputs){
+			item.setRect(x + width + padding, y, 16, 16);
+			width += 16 + padding;
+		}
+		
+		arrow.setRect(x + width, y, 14, 16);
+		width += 14;
+		
+		output.setRect(x + width, y, 16, 16);
+		width += 16;
 
-        layout();
-    }
+		width += padding;
+	}
+	
+	//used to ensure that un-IDed items are not spoiled
+	private void anonymize(Item item){
+		if (item instanceof Potion){
+			((Potion) item).anonymize();
+		} else if (item instanceof Scroll){
+			((Scroll) item).anonymize();
+		}
+	}
+	
+	public class arrow extends IconButton {
+		
+		BitmapText text;
+		
+		public arrow(){
+			super();
+		}
+		
+		public arrow( Image icon ){
+			super( icon );
+		}
+		
+		public arrow( Image icon, int count ){
+			super( icon );
+			hotArea.blockLevel = PointerArea.NEVER_BLOCK;
 
-    @Override
-    protected void layout() {
+			text = new BitmapText( Integer.toString(count), PixelScene.pixelFont);
+			text.measure();
+			add(text);
+		}
+		
+		@Override
+		protected void layout() {
+			super.layout();
+			
+			if (text != null){
+				text.x = x;
+				text.y = y;
+				PixelScene.align(text);
+			}
+		}
+		
+		@Override
+		protected void onPointerUp() {
+			icon.brightness(1f);
+		}
 
-        height = 16;
-        width = 0;
+		@Override
+		protected void onClick() {
+			super.onClick();
+			
+			//find the window this is inside of and close it
+			Group parent = this.parent;
+			while (parent != null){
+				if (parent instanceof Window){
+					((Window) parent).hide();
+					break;
+				} else {
+					parent = parent.parent;
+				}
+			}
+			
+			((AlchemyScene)ShatteredPixelDungeon.scene()).populate(ingredients, Dungeon.hero.belongings);
+		}
+		
+		public void hardlightText(int color ){
+			if (text != null) text.hardlight(color);
+		}
+	}
+	
+	//gets recipes for a particular alchemy guide page
+	//a null entry indicates a break in section
+	public static ArrayList<QuickRecipe> getRecipes( int pageIdx ){
+		ArrayList<QuickRecipe> result = new ArrayList<>();
+		switch (pageIdx){
+			case 0: default:
+				result.add(new QuickRecipe( new Potion.SeedToPotion(), new ArrayList<>(Arrays.asList(new Plant.Seed.PlaceHolder().quantity(3))), new WndBag.Placeholder(ItemSpriteSheet.POTION_HOLDER){
+					@Override
+					public String name() {
+						return Messages.get(Potion.SeedToPotion.class, "name");
+					}
 
-        int padding = inputs.size() == 1 ? 8 : 0;
-
-        for (ItemSlot item : inputs) {
-            item.setRect(x + width + padding, y, 16, 16);
-            width += 16 + padding;
-        }
-
-        arrow.setRect(x + width, y, 14, 16);
-        width += 14;
-
-        output.setRect(x + width, y, 16, 16);
-        width += 16;
-
-        width += padding;
-    }
-
-    //used to ensure that un-IDed items are not spoiled
-    private void anonymize(Item item) {
-        if (item instanceof Potion) {
-            ((Potion) item).anonymize();
-        } else if (item instanceof Scroll) {
-            ((Scroll) item).anonymize();
-        }
-    }
-
-    public class arrow extends IconButton {
-
-        BitmapText text;
-
-        public arrow() {
-            super();
-        }
-
-        public arrow(Image icon) {
-            super(icon);
-        }
-
-        public arrow(Image icon, int count) {
-            super(icon);
-            hotArea.blockLevel = PointerArea.NEVER_BLOCK;
-
-            text = new BitmapText(Integer.toString(count), PixelScene.pixelFont);
-            text.measure();
-            add(text);
-        }
-
-        @Override
-        protected void layout() {
-            super.layout();
-
-            if (text != null) {
-                text.x = x;
-                text.y = y;
-                PixelScene.align(text);
-            }
-        }
-
-        @Override
-        protected void onPointerUp() {
-            icon.brightness(1f);
-        }
-
-        @Override
-        protected void onClick() {
-            super.onClick();
-
-            //find the window this is inside of and close it
-            Group parent = this.parent;
-            while (parent != null) {
-                if (parent instanceof Window) {
-                    ((Window) parent).hide();
-                    break;
-                } else {
-                    parent = parent.parent;
-                }
-            }
-
-            ((AlchemyScene) ShatteredPixelDungeon.scene()).populate(ingredients, Dungeon.hero.belongings);
-        }
-
-        public void hardlightText(int color) {
-            if (text != null) {
-                text.hardlight(color);
-            }
-        }
-    }
-
-    //gets recipes for a particular alchemy guide page
-    //a null entry indicates a break in section
-    public static ArrayList<QuickRecipe> getRecipes(int pageIdx) {
-        ArrayList<QuickRecipe> result = new ArrayList<>();
-        switch (pageIdx) {
-            case 0:
-            default:
-                result.add(new QuickRecipe(new Potion.SeedToPotion(), new ArrayList<>(Arrays.asList(new Plant.Seed.PlaceHolder().quantity(3))), new WndBag.Placeholder(ItemSpriteSheet.POTION_HOLDER) {
-                    @Override
-                    public String name() {
-                        return Messages.get(Potion.SeedToPotion.class, "name");
-                    }
-
-                    @Override
-                    public String info() {
-                        return "";
-                    }
-                }));
-                return result;
-            case 1:
-                Recipe r = new Scroll.ScrollToStone();
-                for (Class<?> cls : Generator.Category.SCROLL.classes) {
-                    Scroll scroll = (Scroll) Reflection.newInstance(cls);
-                    if (!scroll.isKnown()) {
-                        scroll.anonymize();
-                    }
-                    ArrayList<Item> in = new ArrayList<Item>(Arrays.asList(scroll));
-                    result.add(new QuickRecipe(r, in, r.sampleOutput(in)));
-                }
-                return result;
-            case 2:
-                result.add(new QuickRecipe(new StewedMeat.oneMeat()));
-                result.add(new QuickRecipe(new StewedMeat.twoMeat()));
-                result.add(new QuickRecipe(new StewedMeat.threeMeat()));
-                result.add(null);
-                result.add(new QuickRecipe(new MeatPie.Recipe(),
-                        new ArrayList<Item>(Arrays.asList(new Pasty(), new Food(), new MysteryMeat.PlaceHolder())),
-                        new MeatPie()));
-                result.add(null);
-                result.add(new QuickRecipe(new Blandfruit.CookFruit(),
-                        new ArrayList<>(Arrays.asList(new Blandfruit(), new Plant.Seed.PlaceHolder())),
-                        new Blandfruit() {
+					@Override
+					public String info() {
+						return "";
+					}
+				}));
+				return result;
+			case 1:
+				Recipe r = new Scroll.ScrollToStone();
+				for (Class<?> cls : Generator.Category.SCROLL.classes){
+					Scroll scroll = (Scroll) Reflection.newInstance(cls);
+					if (!scroll.isKnown()) scroll.anonymize();
+					ArrayList<Item> in = new ArrayList<Item>(Arrays.asList(scroll));
+					result.add(new QuickRecipe( r, in, r.sampleOutput(in)));
+				}
+				return result;
+			case 2:
+				result.add(new QuickRecipe( new StewedMeat.oneMeat() ));
+				result.add(new QuickRecipe( new StewedMeat.twoMeat() ));
+				result.add(new QuickRecipe( new StewedMeat.threeMeat() ));
+				result.add(null);
+				result.add(new QuickRecipe( new MeatPie.Recipe(),
+						new ArrayList<Item>(Arrays.asList(new Pasty(), new Food(), new MysteryMeat.PlaceHolder())),
+						new MeatPie()));
+				result.add(null);
+				result.add(new QuickRecipe( new Blandfruit.CookFruit(),
+						new ArrayList<>(Arrays.asList(new Blandfruit(), new Plant.Seed.PlaceHolder())),
+						new Blandfruit(){
 
 							public String name(){
 								return Messages.get(Blandfruit.class, "cooked");
@@ -357,10 +372,7 @@ public class QuickRecipe extends Component {
 						new LiquidMetal()));
 				result.add(new QuickRecipe( new ArcaneResin.Recipe(),
 						new ArrayList<Item>(Arrays.asList(new Wand.PlaceHolder())),
-                        new ArcaneResin()));
-                result.add(new QuickRecipe(new OriginGem.Recipe(),
-                        new ArrayList<Item>(Arrays.asList(new Ring.PlaceHolder())),
-                        new OriginGem()));
+						new ArcaneResin()));
 				return result;
 			case 7:
 				result.add(new QuickRecipe(new UnstableBrew.Recipe(), new ArrayList<>(Arrays.asList(new Potion.PlaceHolder(), new  Plant.Seed.PlaceHolder())), new UnstableBrew()));

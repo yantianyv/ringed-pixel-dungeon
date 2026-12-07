@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -30,13 +27,14 @@ import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
-import com.shatteredpixel.shatteredpixeldungeon.ui.Archs;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ExitButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Icons;
+import com.shatteredpixel.shatteredpixeldungeon.ui.TitleBackground;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.ChangeInfo;
+import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.Pixel_Dungeon_Changes;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.WndChanges;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.WndChangesTabbed;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v0_1_X_Changes;
@@ -51,7 +49,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v0_9_X_Changes;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v1_X_Changes;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v2_X_Changes;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v3_X_Changes;
-import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.Ringed_Changes;
+import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v4_X_Changes;
 import com.shatteredpixel.shatteredpixeldungeon.windows.IconTitle;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Image;
@@ -59,6 +57,7 @@ import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.Scene;
 import com.watabou.noosa.audio.Music;
 import com.watabou.noosa.ui.Component;
+import com.watabou.utils.RectF;
 
 import java.util.ArrayList;
 
@@ -83,42 +82,36 @@ public class ChangesScene extends PixelScene {
 		int w = Camera.main.width;
 		int h = Camera.main.height;
 
+		RectF insets = getCommonInsets();
+
+		TitleBackground BG = new TitleBackground(w, h);
+		//background added later
+
+		w -= insets.left + insets.right;
+		h -= insets.top + insets.bottom;
+
 		IconTitle title = new IconTitle(Icons.CHANGES.get(), Messages.get(this, "title"));
 		title.setSize(200, 0);
 		title.setPos(
-				(w - title.reqWidth()) / 2f,
-				(20 - title.height()) / 2f
+				insets.left + (w - title.reqWidth()) / 2f,
+				insets.top + (20 - title.height()) / 2f
 		);
 		align(title);
 		add(title);
 
 		ExitButton btnExit = new ExitButton();
-		btnExit.setPos( Camera.main.width - btnExit.width(), 0 );
+		btnExit.setPos( insets.left + w - btnExit.width(), insets.top );
 		add( btnExit );
 
 		NinePatch panel = Chrome.get(Chrome.Type.TOAST);
 
-		// 计算tab栏总宽度用于面板布局
-		float panelTabWidth = 22;
-		float panelTabSpacing = 1;
-		String[] panelVersions = {"ringed", "3.X", "2.X", "1.X", "0.9", "0.8", "0.7", "0.6", "0.5"};
-		float panelAvailableWidth = w - 40;
-		float panelTotalTabWidth = panelVersions.length * panelTabWidth + (panelVersions.length - 1) * panelTabSpacing;
-		
-		if (panelTotalTabWidth > panelAvailableWidth) {
-			panelTabWidth = (panelAvailableWidth - (panelVersions.length - 1) * panelTabSpacing) / panelVersions.length;
-			if (panelTabWidth < 18) panelTabWidth = 18;
-			panelTotalTabWidth = panelVersions.length * panelTabWidth + (panelVersions.length - 1) * panelTabSpacing;
-		}
-		
-		// 使用tab栏宽度作为面板宽度
-		int pw = (int)panelTotalTabWidth + panel.marginLeft() + panel.marginRight() + 4;
+		int pw = 135 + panel.marginLeft() + panel.marginRight() - 2;
 		int ph = h - 36;
 
 		if (h >= PixelScene.MIN_HEIGHT_FULL && w >= 300) {
 			panel.size( pw, ph );
-			panel.x = (w - pw) / 2f - pw/2 - 1;
-			panel.y = 20;
+			panel.x = insets.left + (w - pw) / 2f - pw/2 - 1;
+			panel.y = insets.top + 20;
 
 			rightPanel = Chrome.get(Chrome.Type.TOAST);
 			rightPanel.size( pw, ph );
@@ -149,16 +142,15 @@ public class ChangesScene extends PixelScene {
 
 		} else {
 			panel.size( pw, ph );
-			panel.x = (w - pw) / 2f;
-			panel.y = 20;
+			panel.x = insets.left + (w - pw) / 2f;
+			panel.y = insets.top + 20;
 		}
 		align( panel );
 		add( panel );
 		
 		final ArrayList<ChangeInfo> changeInfos = new ArrayList<>();
 
-		// 对于Ringed更新日志，不显示语言警告
-		if (Messages.lang() != Languages.ENGLISH && changesSelected != 8){
+		if (Messages.lang() != Languages.ENGLISH){
 			ChangeInfo langWarn = new ChangeInfo("", true, Messages.get(this, "lang_warn"));
 			langWarn.hardlight(CharSprite.WARNING);
 			changeInfos.add(langWarn);
@@ -166,35 +158,36 @@ public class ChangesScene extends PixelScene {
 		
 		switch (changesSelected){
 			case 0: default:
-				v3_X_Changes.addAllChanges(changeInfos);
+				v4_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 1:
-				v2_X_Changes.addAllChanges(changeInfos);
+				v3_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 2:
-				v1_X_Changes.addAllChanges(changeInfos);
+				v2_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 3:
-				v0_9_X_Changes.addAllChanges(changeInfos);
+				v1_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 4:
-				v0_8_X_Changes.addAllChanges(changeInfos);
+				v0_9_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 5:
-				v0_7_X_Changes.addAllChanges(changeInfos);
+				v0_8_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 6:
-				v0_6_X_Changes.addAllChanges(changeInfos);
+				v0_7_X_Changes.addAllChanges(changeInfos);
 				break;
 			case 7:
+				v0_6_X_Changes.addAllChanges(changeInfos);
+				break;
+			case 8:
 				v0_5_X_Changes.addAllChanges(changeInfos);
 				v0_4_X_Changes.addAllChanges(changeInfos);
 				v0_3_X_Changes.addAllChanges(changeInfos);
 				v0_2_X_Changes.addAllChanges(changeInfos);
 				v0_1_X_Changes.addAllChanges(changeInfos);
-				break;
-			case 8:
-				Ringed_Changes.addAllChanges(changeInfos);
+				Pixel_Dungeon_Changes.addAllChanges(changeInfos);
 				break;
 		}
 
@@ -216,10 +209,29 @@ public class ChangesScene extends PixelScene {
 		content.clear();
 
 		float posY = 0;
+		float nextPosY = 0;
+		boolean second = false;
 		for (ChangeInfo info : changeInfos){
-			info.setRect(0, posY, panel.innerWidth(), 0);
-			content.add(info);
-			posY = info.bottom();
+			if (info.major) {
+				posY = nextPosY;
+				second = false;
+				info.setRect(0, posY, panel.innerWidth(), 0);
+				content.add(info);
+				posY = nextPosY = info.bottom();
+			} else {
+				if (!second){
+					second = true;
+					info.setRect(0, posY, panel.innerWidth()/2f, 0);
+					content.add(info);
+					nextPosY = info.bottom();
+				} else {
+					second = false;
+					info.setRect(panel.innerWidth()/2f, posY, panel.innerWidth()/2f, 0);
+					content.add(info);
+					nextPosY = Math.max(info.bottom(), nextPosY);
+					posY = nextPosY;
+				}
+			}
 		}
 
 		content.setSize( panel.innerWidth(), (int)Math.ceil(posY) );
@@ -231,55 +243,47 @@ public class ChangesScene extends PixelScene {
 				panel.innerHeight() + 2);
 		list.scrollTo(0, 0);
 
-		// 优化tab栏布局 - 防止超出屏幕边界
-		float tabWidth = 22; // 减小按钮宽度
-		float tabHeight = 19;
-		float tabSpacing = 1; // 减小间距
-		float availableWidth = Camera.main.width - 40; // 留出左右边距
-		
-		// 计算实际需要的按钮数量和宽度
-		String[] versions = {"ringed", "3.X", "2.X", "1.X", "0.9", "0.8", "0.7", "0.6", "0.5"};
-		int[] indices = {8, 0, 1, 2, 3, 4, 5, 6, 7}; // Ringed是8，其他按顺序
-		
-		// 动态计算每个按钮的宽度
-		float totalTabWidth = versions.length * tabWidth + (versions.length - 1) * tabSpacing;
-		
-		// 如果总宽度超出可用宽度，进一步缩小
-		if (totalTabWidth > availableWidth) {
-			tabWidth = (availableWidth - (versions.length - 1) * tabSpacing) / versions.length;
-			if (tabWidth < 18) tabWidth = 18; // 最小宽度
-		}
-		
-		// 重新计算总宽度和起始位置
-		totalTabWidth = versions.length * tabWidth + (versions.length - 1) * tabSpacing;
-		float startX = (Camera.main.width - totalTabWidth) / 2f;
-		
-		// 创建所有按钮
-		for (int i = 0; i < versions.length; i++) {
-			final int idx = indices[i];
-			final String version = versions[i];
-			
-			StyledButton btn = new StyledButton(Chrome.Type.GREY_BUTTON_TR, version, 8){
-				@Override
-				protected void onClick() {
-					super.onClick();
-					if (changesSelected != idx) {
-						changesSelected = idx;
-						ShatteredPixelDungeon.seamlessResetScene();
-					}
-				}
-			};
-			if (changesSelected != idx) btn.textColor( 0xBBBBBB );
-			float xPos = startX + i * (tabWidth + tabSpacing);
-			btn.setRect(xPos, list.bottom(), tabWidth, changesSelected == idx ? tabHeight : 15);
-			addToBack(btn);
+		float left = list.left()-4f;
+
+		if (changesSelected <= 3){
+
+			left = setupChangesSelectionButton(0, "v4.X", left, list.bottom(), 24);
+			left = setupChangesSelectionButton(1, "v3.X", left, list.bottom(), 24);
+			left = setupChangesSelectionButton(2, "v2.X", left, list.bottom(), 24);
+			left = setupChangesSelectionButton(3, "v1.X", left, list.bottom(), 24);
+			left = setupChangesSelectionButton(4, "PreRelease->", left, list.bottom(), 53);
+
+		} else {
+
+			left = setupChangesSelectionButton(3, "<-Release", left, list.bottom(), 40);
+			left = setupChangesSelectionButton(4, "v0.9", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(5, "v0.8", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(6, "v0.7", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(7, "v0.6", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(8, "v0.5-", left, list.bottom(), 23);
+
 		}
 
-		Archs archs = new Archs();
-		archs.setSize( Camera.main.width, Camera.main.height );
-		addToBack( archs );
+		addToBack( BG );
 
 		fadeIn();
+	}
+
+	private float setupChangesSelectionButton(int idx, String text, float left, float top, float width){
+		StyledButton button = new StyledButton(Chrome.Type.GREY_BUTTON_TR, text, 8){
+			@Override
+			protected void onClick() {
+				super.onClick();
+				if (changesSelected != idx) {
+					changesSelected = idx;
+					ShatteredPixelDungeon.seamlessResetScene();
+				}
+			}
+		};
+		if (changesSelected != idx) button.textColor( 0xBBBBBB );
+		button.setRect(left, top, width, changesSelected == idx ? 19 : 15);
+		addToBack(button);
+		return button.right()-2;
 	}
 
 	private void updateChangesText(Image icon, String title, String... messages){

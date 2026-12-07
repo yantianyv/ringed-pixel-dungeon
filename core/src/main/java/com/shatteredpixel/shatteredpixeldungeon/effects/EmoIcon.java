@@ -176,4 +176,24 @@ public class EmoIcon extends Image {
 
     }
 
+
+	public static class Investigate extends EmoIcon {
+
+		public Investigate( CharSprite owner ) {
+
+			super( owner );
+
+			copy( Icons.get( Icons.INVESTIGATE ) );
+
+			maxSize = 1.3f;
+			timeScale = 1.5f;
+
+			origin.set(2.5f, height - 2.5f);
+			scale.set( Random.Float( 1, maxSize ) );
+
+			x = owner.x + owner.width - width / 2;
+			y = owner.y - height;
+		}
+	}
+
 }

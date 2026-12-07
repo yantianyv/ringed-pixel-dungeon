@@ -189,6 +189,7 @@ public abstract class Level implements Bundlable {
     public SparseArray<Plant> plants;
     public SparseArray<Trap> traps;
     public HashSet<CustomTilemap> customTiles;
+    public HashSet<CustomTilemap> customTerrain;
     public HashSet<CustomTilemap> customWalls;
 
     protected ArrayList<Item> itemsToSpawn = new ArrayList<>();
@@ -211,6 +212,7 @@ public abstract class Level implements Bundlable {
     private static final String PLANTS = "plants";
     private static final String TRAPS = "traps";
     private static final String CUSTOM_TILES = "customTiles";
+    private static final String CUSTOM_TERRAIN = "customTerrain";
     private static final String CUSTOM_WALLS = "customWalls";
     private static final String MOBS = "mobs";
     private static final String BLOBS = "blobs";
@@ -318,6 +320,7 @@ public abstract class Level implements Bundlable {
             plants = new SparseArray<>();
             traps = new SparseArray<>();
             customTiles = new HashSet<>();
+            customTerrain = new HashSet<>();
             customWalls = new HashSet<>();
 
         } while (!build());
@@ -391,6 +394,7 @@ public abstract class Level implements Bundlable {
         plants = new SparseArray<>();
         traps = new SparseArray<>();
         customTiles = new HashSet<>();
+        customTerrain = new HashSet<>();
         customWalls = new HashSet<>();
 
         map = bundle.getIntArray(MAP);
@@ -429,6 +433,12 @@ public abstract class Level implements Bundlable {
         for (Bundlable p : collection) {
             CustomTilemap vis = (CustomTilemap) p;
             customTiles.add(vis);
+        }
+
+        collection = bundle.getCollection(CUSTOM_TERRAIN);
+        for (Bundlable p : collection) {
+            CustomTilemap vis = (CustomTilemap) p;
+            customTerrain.add(vis);
         }
 
         collection = bundle.getCollection(CUSTOM_WALLS);
@@ -487,6 +497,7 @@ public abstract class Level implements Bundlable {
         bundle.put(PLANTS, plants.valueList());
         bundle.put(TRAPS, traps.valueList());
         bundle.put(CUSTOM_TILES, customTiles);
+        bundle.put(CUSTOM_TERRAIN, customTerrain);
         bundle.put(CUSTOM_WALLS, customWalls);
         bundle.put(MOBS, mobs);
         bundle.put(BLOBS, blobs.values());
@@ -949,6 +960,51 @@ public abstract class Level implements Bundlable {
 
     public static void set(int cell, int terrain) {
         set(cell, terrain, Dungeon.level);
+    }
+
+    public void rollForChampion(Mob m) {
+        ChampionEnemy.rollForChampion(m);
+    }
+
+    public void updateCellFlags(int cell) {
+        int terrain = map[cell];
+        int flags = Terrain.flags[terrain];
+        passable[cell] = (flags & Terrain.PASSABLE) != 0;
+        losBlocking[cell] = (flags & Terrain.LOS_BLOCKING) != 0;
+        flamable[cell] = (flags & Terrain.FLAMABLE) != 0;
+        secret[cell] = (flags & Terrain.SECRET) != 0;
+        solid[cell] = (flags & Terrain.SOLID) != 0;
+        avoid[cell] = (flags & Terrain.AVOID) != 0;
+        pit[cell] = (flags & Terrain.PIT) != 0;
+        water[cell] = terrain == Terrain.WATER;
+        if (this instanceof SewerLevel
+                && (map[cell] == Terrain.REGION_DECO || map[cell] == Terrain.REGION_DECO_ALT)) {
+            flamable[cell] = true;
+        }
+        for (Blob b : blobs.values()) {
+            b.onUpdateCellFlags(this, cell);
+        }
+        updateOpenSpace(cell);
+    }
+
+    public void updateOpenSpace(int cell) {
+        for (int i : PathFinder.NEIGHBOURS9) {
+            if (insideMap(cell + i)) {
+                if (solid[cell + i]) {
+                    openSpace[cell + i] = false;
+                } else {
+                    for (int j = 1; j < PathFinder.CIRCLE8.length; j += 2) {
+                        if (solid[cell + i + PathFinder.CIRCLE8[j]]) {
+                            openSpace[cell + i] = false;
+                        } else if (!solid[cell + i + PathFinder.CIRCLE8[(j + 1) % 8]]
+                                && !solid[cell + i + PathFinder.CIRCLE8[(j + 2) % 8]]) {
+                            openSpace[cell + i] = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public static void set(int cell, int terrain, Level level) {

@@ -4,7 +4,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.11.1'
+        classpath 'com.android.tools.build:gradle:9.3.3'
     }
 }
 
@@ -15,9 +15,9 @@ allprojects {
         appPackageName = 'com.yantianyv.ringedpixeldungeon'
 
         appVersionCode = 860
-        appVersionName = '0.1.7_spd3.2.0'
+        appVersionName = '0.1.7_spd4.0.3'
 
-        appJavaCompatibility = JavaVersion.VERSION_1_8
+        appJavaCompatibility = JavaVersion.VERSION_11
 
         appAndroidCompileSDK = 35   //Android 15
         appAndroidMinSDK = 21       //Android 5.0 (libGDX 1.14 requirement)
@@ -27,7 +27,7 @@ allprojects {
 
         gdxVersion = '1.14.0'
         gdxControllersVersion = '2.2.4'
-        robovmVersion = '2.3.23'
+        robovmVersion = '2.3.26'
     }
     version = appVersionName
 

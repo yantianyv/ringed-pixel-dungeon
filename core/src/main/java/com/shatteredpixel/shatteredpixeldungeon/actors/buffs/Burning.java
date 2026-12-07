@@ -51,7 +51,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Random;
 
-public class Burning extends Buff implements Hero.Doom {
+public class Burning extends Buff implements Hero.Doom, Buff.DOTbuff {
 
     private static final float DURATION = 8f;
 
@@ -89,6 +89,11 @@ public class Burning extends Buff implements Hero.Doom {
         Buff.detach(target, Chill.class);
 
         return super.attachTo(target);
+    }
+
+    @Override
+    public int totalIncomingDMG() {
+        return Math.round((1 + 3 + Dungeon.scalingDepth() / 4f) * left / 2f);
     }
 
     @Override

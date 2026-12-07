@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +18,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -37,7 +35,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Pushing;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Splash;
-import com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Bestiary;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -49,6 +46,8 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CrystalSpireSprite;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BossHealthBar;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.watabou.noosa.Game;
+import com.watabou.noosa.audio.Music;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Callback;
@@ -60,471 +59,485 @@ import java.util.ArrayList;
 
 public class CrystalSpire extends Mob {
 
-    {
-        //this translates to roughly 33/27/23/20/18/16 pickaxe hits at +0/1/2/3/4/5
-        HP = HT = 300;
-        spriteClass = CrystalSpireSprite.class;
+	{
+		num_of_escape = 0;
+		//this translates to roughly 33/27/23/20/18/16 pickaxe hits at +0/1/2/3/4/5
+		HP = HT = 300;
+		spriteClass = CrystalSpireSprite.class;
 
-        EXP = 20;
+		EXP = 20;
 
-        //acts after other mobs, which makes baiting crystal guardians more consistent
-        actPriority = MOB_PRIO - 1;
+		//acts after other mobs, which makes baiting crystal guardians more consistent
+		actPriority = MOB_PRIO-1;
 
-        state = PASSIVE;
+		state = PASSIVE;
 
-        alignment = Alignment.NEUTRAL;
+		alignment = Alignment.NEUTRAL;
 
-        properties.add(Property.IMMOVABLE);
-        properties.add(Property.BOSS);
-        properties.add(Property.INORGANIC);
-        properties.add(Property.STATIC);
+		properties.add(Property.IMMOVABLE);
+		properties.add(Property.BOSS);
+		properties.add(Property.INORGANIC);
+		properties.add(Property.STATIC);
+	}
 
-        num_of_escape = 0;
+	private float abilityCooldown;
+	private static final int ABILITY_CD = 15;
 
-    }
+	private ArrayList<ArrayList<Integer>> targetedCells = new ArrayList<>();
 
-    private float abilityCooldown;
-    private static final int ABILITY_CD = 15;
+	@Override
+	protected boolean act() {
+		//char logic
+		if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()){
+			fieldOfView = new boolean[Dungeon.level.length()];
+		}
+		Dungeon.level.updateFieldOfView( this, fieldOfView );
 
-    private ArrayList<ArrayList<Integer>> targetedCells = new ArrayList<>();
+		throwItems();
 
-    @Override
-    protected boolean act() {
-        //char logic
-        if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()) {
-            fieldOfView = new boolean[Dungeon.level.length()];
-        }
-        Dungeon.level.updateFieldOfView(this, fieldOfView);
+		sprite.hideAlert();
+		sprite.hideLost();
 
-        throwItems();
+		//mob logic
+		enemy = Dungeon.hero;
 
-        sprite.hideAlert();
-        sprite.hideLost();
+		//crystal can still track an invisible hero
+		enemySeen = enemy.isAlive() && fieldOfView[enemy.pos];
+		//end of char/mob logic
 
-        //mob logic
-        enemy = Dungeon.hero;
+		if (!targetedCells.isEmpty()){
 
-        //crystal can still track an invisible hero
-        enemySeen = enemy.isAlive() && fieldOfView[enemy.pos];
-        //end of char/mob logic
+			ArrayList<Integer> cellsToAttack = targetedCells.remove(0);
 
-        if (!targetedCells.isEmpty()) {
+			for (int i : cellsToAttack){
 
-            ArrayList<Integer> cellsToAttack = targetedCells.remove(0);
+				Char ch = Actor.findChar(i);
+				if (ch instanceof CrystalSpire){
+					continue; //don't spawn crystals on itself
+				}
 
-            for (int i : cellsToAttack) {
+				Level.set(i, Terrain.MINE_CRYSTAL);
+				GameScene.updateMap(i);
 
-                Char ch = Actor.findChar(i);
-                if (ch instanceof CrystalSpire) {
-                    continue; //don't spawn crystals on itself
-                }
+				Splash.at(i, 0xFFFFFF, 5);
+			}
 
-                Level.set(i, Terrain.MINE_CRYSTAL);
-                GameScene.updateMap(i);
+			for (int i : cellsToAttack){
+				Char ch = Actor.findChar(i);
 
-                Splash.at(i, 0xFFFFFF, 5);
-            }
+				if (ch != null && !(ch instanceof CrystalWisp || ch instanceof CrystalSpire)){
+					int dmg = Random.NormalIntRange(6, 15);
 
-            for (int i : cellsToAttack) {
-                Char ch = Actor.findChar(i);
-
-                if (ch != null && !(ch instanceof CrystalWisp || ch instanceof CrystalSpire)) {
-                    int dmg = Random.NormalIntRange(6, 15);
-
-                    //guardians are hit harder by the attack
-                    if (ch instanceof CrystalGuardian) {
-                        dmg += 12; //18-27 damage
-                        Buff.prolong(ch, Cripple.class, 30f);
+					//guardians are hit harder by the attack
+					if (ch instanceof CrystalGuardian) {
+						dmg += 12; //18-27 damage
+						Buff.prolong(ch, Cripple.class, 30f);
 					} else if (ch == Dungeon.hero){
 						Statistics.questScores[2] -= 100;
-                    }
-                    ch.damage(dmg, new SpireSpike());
+					}
+					ch.damage(dmg, new SpireSpike());
 
-                    int movePos = i;
-                    //crystal guardians get knocked away from the hero, others get knocked away from the spire
-                    if (ch instanceof CrystalGuardian) {
-                        for (int j : PathFinder.NEIGHBOURS8) {
-                            if (!Dungeon.level.solid[i + j] && Actor.findChar(i + j) == null
-                                    && Dungeon.level.trueDistance(i + j, Dungeon.hero.pos) > Dungeon.level.trueDistance(movePos, Dungeon.hero.pos)) {
-                                movePos = i + j;
-                            }
-                        }
-                    } else if (!Char.hasProp(ch, Property.IMMOVABLE)) {
-                        for (int j : PathFinder.NEIGHBOURS8) {
-                            if (!Dungeon.level.solid[i + j] && Actor.findChar(i + j) == null
-                                    && Dungeon.level.trueDistance(i + j, pos) > Dungeon.level.trueDistance(movePos, pos)) {
-                                movePos = i + j;
-                            }
-                        }
-                    }
+					int movePos = i;
+					//crystal guardians get knocked away from the hero, others get knocked away from the spire
+					if (ch instanceof CrystalGuardian){
+						for (int j : PathFinder.NEIGHBOURS8){
+							if (!Dungeon.level.solid[i+j] && Actor.findChar(i+j) == null &&
+									Dungeon.level.trueDistance(i+j, Dungeon.hero.pos) > Dungeon.level.trueDistance(movePos, Dungeon.hero.pos)){
+								movePos = i+j;
+							}
+						}
+					} else if (!Char.hasProp(ch, Property.IMMOVABLE)) {
+						for (int j : PathFinder.NEIGHBOURS8){
+							if (!Dungeon.level.solid[i+j] && Actor.findChar(i+j) == null &&
+									Dungeon.level.trueDistance(i+j, pos) > Dungeon.level.trueDistance(movePos, pos)){
+								movePos = i+j;
+							}
+						}
+					}
 
-                    if (ch.isAlive()) {
-                        if (movePos != i) {
-                            Actor.add(new Pushing(ch, i, movePos));
-                            ch.pos = movePos;
-                            Dungeon.level.occupyCell(ch);
-                        }
-                    } else if (ch == Dungeon.hero) {
-                        GLog.n(Messages.capitalize(Messages.get(Char.class, "kill", name())));
-                        Dungeon.fail(this);
-                    }
-                }
-            }
+					if (ch.isAlive()){
+						if (movePos != i){
+							Actor.add(new Pushing(ch, i, movePos));
+							ch.pos = movePos;
+							Dungeon.level.occupyCell(ch);
+						}
+					} else if (ch == Dungeon.hero){
+						GLog.n( Messages.capitalize(Messages.get(Char.class, "kill", name())) );
+						Dungeon.fail(this);
+					}
+				}
+			}
 
-            PixelScene.shake(1, 0.7f);
-            Sample.INSTANCE.play(Assets.Sounds.SHATTER);
+			PixelScene.shake( 1, 0.7f );
+			Sample.INSTANCE.play( Assets.Sounds.SHATTER );
 
-            if (!targetedCells.isEmpty()) {
-                for (int i : targetedCells.get(0)) {
-                    sprite.parent.add(new TargetedCell(i, 0xFF0000));
-                }
-            }
+			if (!targetedCells.isEmpty()){
+				for (int i : targetedCells.get(0)){
+					GameScene.targetedCell(i, TICK);
+				}
+			}
 
-        }
+		}
 
-        if (hits < 3 || !enemySeen) {
-            spend(TICK);
-            return true;
-        } else {
+		if (hits < 3 || !enemySeen){
+			spend(TICK);
+			return true;
+		} else {
 
-            if (abilityCooldown <= 0) {
+			if (abilityCooldown <= 0){
 
-                if (Random.Int(2) == 0) {
-                    diamondAOEAttack();
-                } else {
-                    lineAttack();
-                }
+				if (Random.Int(2) == 0) {
+					diamondAOEAttack();
+				} else {
+					lineAttack();
+				}
 
-                for (int i : targetedCells.get(0)) {
-                    sprite.parent.add(new TargetedCell(i, 0xFF0000));
-                }
+				float delay = GameMath.gate(TICK, (int)Math.ceil(Dungeon.hero.cooldown()), 3*TICK);
 
-                abilityCooldown += ABILITY_CD;
+				for (int i : targetedCells.get(0)){
+					GameScene.targetedCell(i, delay);
+				}
 
-                spend(GameMath.gate(TICK, (int) Math.ceil(Dungeon.hero.cooldown()), 3 * TICK));
-                Dungeon.hero.interrupt();
-            } else {
-                abilityCooldown -= 1;
-                spend(TICK);
-            }
+				abilityCooldown += ABILITY_CD;
 
-        }
+				spend(delay);
+				Dungeon.hero.interrupt();
+			} else {
+				abilityCooldown -= 1;
+				spend(TICK);
+			}
 
-        return true;
-    }
+		}
 
-    public static class SpireSpike {
-    }
+		return true;
+	}
 
-    private void diamondAOEAttack() {
-        targetedCells.clear();
+	public static class SpireSpike{}
 
-        ArrayList<Integer> aoeCells = new ArrayList<>();
-        aoeCells.add(Dungeon.hero.pos);
-        aoeCells.addAll(spreadDiamondAOE(aoeCells));
-        targetedCells.add(new ArrayList<>(aoeCells));
+	private void diamondAOEAttack(){
+		targetedCells.clear();
 
-        if (HP < 2 * HT / 3f) {
-            aoeCells.addAll(spreadDiamondAOE(aoeCells));
-            targetedCells.add(new ArrayList<>(aoeCells));
-            if (HP < HT / 3f) {
-                aoeCells.addAll(spreadDiamondAOE(aoeCells));
-                targetedCells.add(aoeCells);
-            }
-        }
-    }
+		ArrayList<Integer> aoeCells = new ArrayList<>();
+		aoeCells.add(Dungeon.hero.pos);
+		aoeCells.addAll(spreadDiamondAOE(aoeCells));
+		targetedCells.add(new ArrayList<>(aoeCells));
 
-    private ArrayList<Integer> spreadDiamondAOE(ArrayList<Integer> currentCells) {
-        ArrayList<Integer> spreadCells = new ArrayList<>();
-        for (int i : currentCells) {
-            for (int j : PathFinder.NEIGHBOURS4) {
-                if ((!Dungeon.level.solid[i + j] || Dungeon.level.map[i + j] == Terrain.MINE_CRYSTAL)
-                        && !spreadCells.contains(i + j) && !currentCells.contains(i + j)) {
-                    spreadCells.add(i + j);
-                }
-            }
-        }
-        return spreadCells;
-    }
+		if (HP < 2*HT/3f){
+			aoeCells.addAll(spreadDiamondAOE(aoeCells));
+			targetedCells.add(new ArrayList<>(aoeCells));
+			if (HP < HT/3f) {
+				aoeCells.addAll(spreadDiamondAOE(aoeCells));
+				targetedCells.add(aoeCells);
+			}
+		}
+	}
 
-    private void lineAttack() {
-        targetedCells.clear();
+	private ArrayList<Integer> spreadDiamondAOE(ArrayList<Integer> currentCells){
+		ArrayList<Integer> spreadCells = new ArrayList<>();
+		for (int i : currentCells){
+			for (int j : PathFinder.NEIGHBOURS4){
+				if ((!Dungeon.level.solid[i+j] || Dungeon.level.map[i+j] == Terrain.MINE_CRYSTAL)
+						&& !spreadCells.contains(i+j) && !currentCells.contains(i+j)){
+					spreadCells.add(i+j);
+				}
+			}
+		}
+		return spreadCells;
+	}
 
-        ArrayList<Integer> lineCells = new ArrayList<>();
-        Ballistica aim = new Ballistica(pos, Dungeon.hero.pos, Ballistica.WONT_STOP);
-        for (int i : aim.subPath(1, 7)) {
-            if (!Dungeon.level.solid[i] || Dungeon.level.map[i] == Terrain.MINE_CRYSTAL) {
-                lineCells.add(i);
-            } else {
-                break;
-            }
-        }
+	private void lineAttack(){
+		targetedCells.clear();
 
-        targetedCells.add(new ArrayList<>(lineCells));
-        if (HP < 2 * HT / 3f) {
-            lineCells.addAll(spreadDiamondAOE(lineCells));
-            targetedCells.add(new ArrayList<>(lineCells));
-            if (HP < HT / 3f) {;
-                lineCells.addAll(spreadDiamondAOE(lineCells));
-                targetedCells.add(lineCells);
-            }
-        }
-    }
+		ArrayList<Integer> lineCells = new ArrayList<>();
+		Ballistica aim = new Ballistica(pos, Dungeon.hero.pos, Ballistica.WONT_STOP);
+		for (int i : aim.subPath(1, 7)){
+			if (!Dungeon.level.solid[i] || Dungeon.level.map[i] == Terrain.MINE_CRYSTAL){
+				lineCells.add(i);
+			} else {
+				break;
+			}
+		}
 
-    private ArrayList<Integer> spreadAOE(ArrayList<Integer> currentCells) {
-        ArrayList<Integer> spreadCells = new ArrayList<>();
-        for (int i : currentCells) {
-            for (int j : PathFinder.NEIGHBOURS8) {
-                if ((!Dungeon.level.solid[i + j] || Dungeon.level.map[i + j] == Terrain.MINE_CRYSTAL)
-                        && !spreadCells.contains(i + j) && !currentCells.contains(i + j)) {
-                    spreadCells.add(i + j);
-                }
-            }
-        }
-        return spreadCells;
-    }
+		targetedCells.add(new ArrayList<>(lineCells));
+		if (HP < 2*HT/3f){
+			lineCells.addAll(spreadDiamondAOE(lineCells));
+			targetedCells.add(new ArrayList<>(lineCells));
+			if (HP < HT/3f) {;
+				lineCells.addAll(spreadDiamondAOE(lineCells));
+				targetedCells.add(lineCells);
+			}
+		}
+	}
 
-    @Override
-    public void beckon(int cell) {
-        //do nothing
-    }
+	private ArrayList<Integer> spreadAOE(ArrayList<Integer> currentCells){
+		ArrayList<Integer> spreadCells = new ArrayList<>();
+		for (int i : currentCells){
+			for (int j : PathFinder.NEIGHBOURS8){
+				if ((!Dungeon.level.solid[i+j] || Dungeon.level.map[i+j] == Terrain.MINE_CRYSTAL)
+						&& !spreadCells.contains(i+j) && !currentCells.contains(i+j)){
+					spreadCells.add(i+j);
+				}
+			}
+		}
+		return spreadCells;
+	}
 
-    @Override
-    public boolean reset() {
-        return true;
-    }
+	@Override
+	public void beckon(int cell) {
+		//do nothing
+	}
 
-    @Override
-    public void damage(int dmg, Object src) {
-        if (!(src instanceof Pickaxe)) {
-            dmg = 0;
-        }
-        super.damage(dmg, src);
-    }
+	@Override
+	public boolean reset() {
+		return true;
+	}
 
-    @Override
-    public boolean isInvulnerable(Class effect) {
-        return super.isInvulnerable(effect) || effect != Pickaxe.class;
-    }
+	@Override
+	public void damage(int dmg, Object src) {
+		if (!(src instanceof Pickaxe) ){
+			dmg = 0;
+		}
+		super.damage(dmg, src);
+	}
 
-    @Override
-    public boolean add(Buff buff) {
-        return false; //immune to all buffs and debuffs
-    }
+	@Override
+	public boolean isInvulnerable(Class effect) {
+		return super.isInvulnerable(effect) || effect != Pickaxe.class;
+	}
 
-    private int hits = 0;
+	@Override
+	public boolean add( Buff buff ) {
+		return false; //immune to all buffs and debuffs
+	}
 
-    @Override
-    public boolean interact(Char c) {
-        if (c == Dungeon.hero) {
-            final Pickaxe p = Dungeon.hero.belongings.getItem(Pickaxe.class);
+	private int hits = 0;
 
-            if (p == null) {
-                return true;
-            }
+	@Override
+	public boolean interact(Char c) {
+		if (c == Dungeon.hero){
+			final Pickaxe p = Dungeon.hero.belongings.getItem(Pickaxe.class);
 
-            Dungeon.hero.sprite.attack(pos, new Callback() {
-                @Override
-                public void call() {
-                    //does its own special damage calculation that's only influenced by pickaxe level and augment
-                    //we pretend the spire is the owner here so that properties like hero str or or other equipment do not factor in
-                    int dmg = p.damageRoll(CrystalSpire.this);
+			if (p == null){
+				return true;
+			}
 
-                    damage(dmg, p);
-                    abilityCooldown -= dmg / 10f;
-                    sprite.bloodBurstA(Dungeon.hero.sprite.center(), dmg);
-                    sprite.flash();
+			Dungeon.hero.sprite.attack(pos, new Callback() {
+				@Override
+				public void call() {
+					//does its own special damage calculation that's only influenced by pickaxe level and augment
+					//we pretend the spire is the owner here so that properties like hero str or or other equipment do not factor in
+					int dmg = p.damageRoll(CrystalSpire.this);
 
-                    BossHealthBar.bleed(HP <= HT / 3);
+					damage(dmg, p);
+					abilityCooldown -= dmg/10f;
+					sprite.bloodBurstA(Dungeon.hero.sprite.center(), dmg);
+					sprite.flash();
 
-                    if (isAlive()) {
-                        Sample.INSTANCE.play(Assets.Sounds.SHATTER, 1f, Random.Float(1.15f, 1.25f));
-                        ((CrystalSpireSprite) sprite).updateIdle();
-                    } else {
-                        Sample.INSTANCE.play(Assets.Sounds.SHATTER);
-                        Sample.INSTANCE.playDelayed(Assets.Sounds.ROCKS, 0.1f);
-                        PixelScene.shake(3, 0.7f);
-                        Blacksmith.Quest.beatBoss();
+					BossHealthBar.bleed(HP <= HT/3);
 
-                        Bestiary.setSeen(CrystalSpire.class);
-                        Bestiary.countEncounter(CrystalSpire.class);
+					if (isAlive()) {
+						Sample.INSTANCE.play(Assets.Sounds.SHATTER, 1f, Random.Float(1.15f, 1.25f));
+						((CrystalSpireSprite) sprite).updateIdle();
+					} else {
+						Sample.INSTANCE.play(Assets.Sounds.SHATTER);
+						Sample.INSTANCE.playDelayed(Assets.Sounds.ROCKS, 0.1f);
+						PixelScene.shake( 3, 0.7f );
+						Blacksmith.Quest.beatBoss();
 
-                        if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()) {
-                            fieldOfView = new boolean[Dungeon.level.length()];
-                            Dungeon.level.updateFieldOfView(CrystalSpire.this, fieldOfView);
-                        }
+						GameScene.bossSlain();
+						Game.runOnRenderThread(new Callback() {
+							@Override
+							public void call() {
+								Music.INSTANCE.fadeOut(5f, new Callback() {
+									@Override
+									public void call() {
+										Music.INSTANCE.end();
+									}
+								});
+							}
+						});
 
-                        for (int i = 0; i < Dungeon.level.length(); i++) {
-                            if (fieldOfView[i] && Dungeon.level.map[i] == Terrain.MINE_CRYSTAL) {
-                                Level.set(i, Terrain.EMPTY);
-                                GameScene.updateMap(i);
-                                Splash.at(i, 0xFFFFFF, 5);
-                            }
-                        }
+						Bestiary.setSeen(CrystalSpire.class);
+						Bestiary.countEncounter(CrystalSpire.class);
 
-                        Bestiary.skipCountingEncounters = true;
-                        for (Char ch : Actor.chars()) {
-                            if (fieldOfView[ch.pos]) {
-                                if (ch instanceof CrystalGuardian) {
-                                    ch.damage(ch.HT, new SpireSpike());
-                                }
-                                if (ch instanceof CrystalWisp) {
-                                    Buff.affect(ch, Blindness.class, 5f);
-                                }
-                            }
-                        }
-                        Bestiary.skipCountingEncounters = false;
+						if (fieldOfView == null || fieldOfView.length != Dungeon.level.length()){
+							fieldOfView = new boolean[Dungeon.level.length()];
+							Dungeon.level.updateFieldOfView( CrystalSpire.this, fieldOfView );
+						}
 
-                    }
+						for (int i = 0; i < Dungeon.level.length(); i++){
+							if (fieldOfView[i] && Dungeon.level.map[i] == Terrain.MINE_CRYSTAL){
+								Level.set(i, Terrain.EMPTY);
+								GameScene.updateMap(i);
+								Splash.at(i, 0xFFFFFF, 5);
+							}
+						}
 
-                    hits++;
+						Bestiary.skipCountingEncounters = true;
+						for (Char ch : Actor.chars()){
+							if (fieldOfView[ch.pos]) {
+								if (ch instanceof CrystalGuardian) {
+									ch.damage(ch.HT, new SpireSpike());
+								}
+								if (ch instanceof CrystalWisp) {
+									Buff.affect(ch, Blindness.class, 5f);
+								}
+							}
+						}
+						Bestiary.skipCountingEncounters = false;
 
-                    if (hits == 1) {
-                        GLog.w(Messages.get(CrystalSpire.class, "warning"));
-                        PixelScene.shake(1, 0.7f);
-                        Sample.INSTANCE.play(Assets.Sounds.MINE);
-                    } else if (hits >= 3) {
+					}
 
-                        if (hits == 3) {
-                            Sample.INSTANCE.play(Assets.Sounds.ROCKS);
-                            PixelScene.shake(3, 0.7f);
-                            GLog.n(Messages.get(CrystalSpire.class, "alert"));
-                            BossHealthBar.assignBoss(CrystalSpire.this);
+					hits++;
 
-                            abilityCooldown = 1; //dely first attack by 1 turn
-                        }
+					if (hits == 1){
+						GLog.w(Messages.get(CrystalSpire.class, "warning"));
+						PixelScene.shake( 1, 0.7f );
+						Sample.INSTANCE.play( Assets.Sounds.MINE );
+					} else if (hits >= 3) {
 
-                        boolean affectingGuardians = false;
-                        for (Char ch : Actor.chars()) {
-                            if (ch instanceof CrystalWisp) {
-                                if (((CrystalWisp) ch).state != ((CrystalWisp) ch).HUNTING && ((CrystalWisp) ch).target != pos) {
-                                    ((CrystalWisp) ch).beckon(pos);
-                                }
-                            } else if (ch instanceof CrystalGuardian) {
-                                if (((CrystalGuardian) ch).state != ((CrystalGuardian) ch).HUNTING && ((CrystalGuardian) ch).target != pos) {
-                                    affectingGuardians = true;
-                                }
-                            }
-                        }
+						if (hits == 3){
+							Sample.INSTANCE.play( Assets.Sounds.ROCKS );
+							PixelScene.shake( 3, 0.7f );
+							GLog.n(Messages.get(CrystalSpire.class, "alert"));
+							BossHealthBar.assignBoss(CrystalSpire.this);
 
-                        //build a pathfind route to the guardians
-                        // cripple close sleeping guardians to give more time
-                        // haste far awake guardians to punish waking them
-                        if (affectingGuardians) {
-                            boolean[] passable = Dungeon.level.passable.clone();
-                            for (int i = 0; i < Dungeon.level.length(); i++) {
-                                if (Dungeon.level.map[i] == Terrain.MINE_CRYSTAL) {
-                                    passable[i] = true;
-                                }
-                            }
-                            PathFinder.buildDistanceMap(pos, passable);
+							abilityCooldown = 1; //delay first attack by 1 turn
+						}
 
-                            for (Char ch : Actor.chars()) {
-                                if (ch instanceof CrystalGuardian) {
-                                    if (((CrystalGuardian) ch).state == ((CrystalGuardian) ch).SLEEPING) {
+						boolean affectingGuardians = false;
+						for (Char ch : Actor.chars()) {
+							if (ch instanceof CrystalWisp) {
+								if (((CrystalWisp) ch).state != ((CrystalWisp)ch).HUNTING && ((CrystalWisp) ch).target != pos) {
+									((CrystalWisp) ch).beckon(pos);
+								}
+							} else if (ch instanceof CrystalGuardian) {
+								if (((CrystalGuardian) ch).state != ((CrystalGuardian)ch).HUNTING && ((CrystalGuardian) ch).target != pos) {
+									affectingGuardians = true;
+								}
+							}
+						}
 
-                                        ((CrystalGuardian) ch).aggro(Dungeon.hero);
-                                        ((CrystalGuardian) ch).beckon(pos);
+						//build a pathfind route to the guardians
+						// cripple close sleeping guardians to give more time
+						// haste far awake guardians to punish waking them
+						if (affectingGuardians){
+							boolean[] passable = new boolean[Dungeon.level.length()];
+							for (int i = 0; i < Dungeon.level.length(); i++){
+								if (Dungeon.level.map[i] == Terrain.MINE_CRYSTAL){
+									passable[i] = true;
+								} else {
+									//grab from tiles themselves, ignore blobs that affect terrain
+									passable[i] = (Terrain.flags[Dungeon.level.map[i]] & Terrain.PASSABLE) != 0;
+								}
+							}
+							PathFinder.buildDistanceMap(pos, passable);
 
-                                        //delays sleeping guardians that happen to be near to the crystal
-                                        if (PathFinder.distance[ch.pos] < 20) {
-                                            Buff.affect(ch, Paralysis.class, 20 - PathFinder.distance[ch.pos]);
-                                        }
+							for (Char ch : Actor.chars()) {
+								if (ch instanceof CrystalGuardian){
+									if (((CrystalGuardian) ch).state == ((CrystalGuardian) ch).SLEEPING) {
 
-                                    } else if (((CrystalGuardian) ch).state != ((CrystalGuardian) ch).HUNTING && ((CrystalGuardian) ch).target != pos) {
-                                        ((CrystalGuardian) ch).beckon(pos);
-                                        if (((CrystalGuardian) ch).state != HUNTING) {
-                                            ((CrystalGuardian) ch).aggro(Dungeon.hero);
-                                        }
+										((CrystalGuardian) ch).aggro(Dungeon.hero);
+										((CrystalGuardian) ch).beckon(pos);
 
-                                        //speeds up already woken guardians that aren't very close
-                                        if (PathFinder.distance[ch.pos] > 8) {
-                                            Buff.affect(ch, Haste.class, Math.round((PathFinder.distance[ch.pos] - 8) / 2f));
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+										//delays sleeping guardians that happen to be near to the crystal
+										if (PathFinder.distance[ch.pos] < 20){
+											Buff.affect(ch, Paralysis.class, 20-PathFinder.distance[ch.pos]);
+										}
 
-                    Invisibility.dispel(Dungeon.hero);
-                    Dungeon.hero.spendAndNext(p.delayFactor(CrystalSpire.this));
-                }
-            });
-            return false;
+									} else if (((CrystalGuardian) ch).state != ((CrystalGuardian) ch).HUNTING && ((CrystalGuardian) ch).target != pos){
+										((CrystalGuardian) ch).beckon(pos);
+										if (((CrystalGuardian) ch).state != HUNTING) {
+											((CrystalGuardian) ch).aggro(Dungeon.hero);
+										}
 
-        }
-        return true;
-    }
+										//speeds up already woken guardians that aren't very close
+										if (PathFinder.distance[ch.pos] > 8){
+											Buff.affect(ch, Haste.class, Math.max(15, Math.round((PathFinder.distance[ch.pos]-8)/2f)));
+										}
+									}
+								}
+							}
+						}
+					}
 
-    public CrystalSpire() {
-        super();
-        switch (Random.Int(3)) {
-            case 0:
-            default:
-                spriteClass = CrystalSpireSprite.Blue.class;
-                break;
-            case 1:
-                spriteClass = CrystalSpireSprite.Green.class;
-                break;
-            case 2:
-                spriteClass = CrystalSpireSprite.Red.class;
-                break;
-        }
-    }
+					Invisibility.dispel(Dungeon.hero);
+					Dungeon.hero.spendAndNext(p.delayFactor(CrystalSpire.this));
+				}
+			});
+			return false;
 
-    @Override
-    public float spawningWeight() {
-        return 0;
-    }
+		}
+		return true;
+	}
 
-    public static final String SPRITE = "sprite";
-    public static final String HITS = "hits";
+	public CrystalSpire(){
+		super();
+		switch (Random.Int(3)){
+			case 0: default:
+				spriteClass = CrystalSpireSprite.Blue.class;
+				break;
+			case 1:
+				spriteClass = CrystalSpireSprite.Green.class;
+				break;
+			case 2:
+				spriteClass = CrystalSpireSprite.Red.class;
+				break;
+		}
+	}
 
-    public static final String ABILITY_COOLDOWN = "ability_cooldown";
-    public static final String TARGETED_CELLS = "targeted_cells";
+	@Override
+	public float spawningWeight() {
+		return 0;
+	}
 
-    @Override
-    public void storeInBundle(Bundle bundle) {
-        super.storeInBundle(bundle);
-        bundle.put(SPRITE, spriteClass);
-        bundle.put(HITS, hits);
+	public static final String SPRITE = "sprite";
+	public static final String HITS = "hits";
 
-        bundle.put(ABILITY_COOLDOWN, abilityCooldown);
-        for (int i = 0; i < targetedCells.size(); i++) {
-            int[] bundleArr = new int[targetedCells.get(i).size()];
-            for (int j = 0; j < targetedCells.get(i).size(); j++) {
-                bundleArr[j] = targetedCells.get(i).get(j);
-            }
-            bundle.put(TARGETED_CELLS + i, bundleArr);
-        }
-    }
+	public static final String ABILITY_COOLDOWN = "ability_cooldown";
+	public static final String TARGETED_CELLS = "targeted_cells";
 
-    @Override
-    public void restoreFromBundle(Bundle bundle) {
-        super.restoreFromBundle(bundle);
-        spriteClass = bundle.getClass(SPRITE);
-        hits = bundle.getInt(HITS);
+	@Override
+	public void storeInBundle(Bundle bundle) {
+		super.storeInBundle(bundle);
+		bundle.put(SPRITE, spriteClass);
+		bundle.put(HITS, hits);
 
-        if (hits >= 3) {
-            BossHealthBar.assignBoss(this);
-        }
+		bundle.put(ABILITY_COOLDOWN, abilityCooldown);
+		for (int i = 0; i < targetedCells.size(); i++){
+			int[] bundleArr = new int[targetedCells.get(i).size()];
+			for (int j = 0; j < targetedCells.get(i).size(); j++){
+				bundleArr[j] = targetedCells.get(i).get(j);
+			}
+			bundle.put(TARGETED_CELLS+i, bundleArr);
+		}
+	}
 
-        abilityCooldown = bundle.getFloat(ABILITY_COOLDOWN);
-        targetedCells.clear();
-        int i = 0;
-        while (bundle.contains(TARGETED_CELLS + i)) {
-            ArrayList<Integer> targets = new ArrayList<>();
-            for (int j : bundle.getIntArray(TARGETED_CELLS + i)) {
-                targets.add(j);
-            }
-            targetedCells.add(targets);
-            i++;
-        }
-    }
+	@Override
+	public void restoreFromBundle(Bundle bundle) {
+		super.restoreFromBundle(bundle);
+		spriteClass = bundle.getClass(SPRITE);
+		hits = bundle.getInt(HITS);
 
-    {
-        immunities.add(Blindness.class);
-    }
+		if (hits >= 3){
+			BossHealthBar.assignBoss(this);
+		}
+
+		abilityCooldown = bundle.getFloat(ABILITY_COOLDOWN);
+		targetedCells.clear();
+		int i = 0;
+		while (bundle.contains(TARGETED_CELLS+i)){
+			ArrayList<Integer> targets = new ArrayList<>();
+			for (int j : bundle.getIntArray(TARGETED_CELLS+i)){
+				targets.add(j);
+			}
+			targetedCells.add(targets);
+			i++;
+		}
+	}
+
+	{
+		immunities.add( Blindness.class );
+	}
 
 }

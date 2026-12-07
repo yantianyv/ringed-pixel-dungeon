@@ -431,6 +431,10 @@ public enum Talent {
     };
 
     public static class LiquidAgilEVATracker extends FlavourBuff {
+        {
+            //detaches after hero acts, not after mobs act
+            actPriority = HERO_PRIO+1;
+        }
     };
 
     public static class LiquidAgilACCTracker extends FlavourBuff {
@@ -839,6 +843,9 @@ public enum Talent {
             if (hero.belongings.weapon() != null && !ShardOfOblivion.passiveIDDisabled()) {
                 hero.belongings.weapon().identify();
             }
+            if (hero.belongings.secondWep() != null && !ShardOfOblivion.passiveIDDisabled()) {
+                hero.belongings.secondWep().identify();
+            }
         }
         if (talent == PROTECTIVE_SHADOWS && hero.invisible > 0) {
             Buff.affect(hero, Talent.ProtectiveShadowsTracker.class);
@@ -1199,7 +1206,7 @@ public enum Talent {
                 // 10/15%
                 if (Random.Int(20) < 1 + hero.pointsInTalent(RECALL_INSCRIPTION)) {
                     Reflection.newInstance(cls).collect();
-                    GLog.p("refunded!");
+                    GLog.p(Messages.get(Talent.class, RECALL_INSCRIPTION.name() + ".refunded"));
                 }
             }
         }
@@ -1219,7 +1226,7 @@ public enum Talent {
                 // 10/15%
                 if (Random.Int(20) < 1 + hero.pointsInTalent(RECALL_INSCRIPTION)) {
                     Reflection.newInstance(cls).collect();
-                    GLog.p("refunded!");
+                    GLog.p(Messages.get(Talent.class, RECALL_INSCRIPTION.name() + ".refunded"));
                 }
             }
         }
@@ -1345,8 +1352,18 @@ public enum Talent {
             identify = true;
         }
 
-        if (identify && !ShardOfOblivion.passiveIDDisabled()) {
-            item.identify();
+        if (identify) {
+            if (ShardOfOblivion.passiveIDDisabled()) {
+                if (item instanceof Weapon){
+                    ((Weapon) item).setIDReady();
+                } else if (item instanceof Armor){
+                    ((Armor) item).setIDReady();
+                } else if (item instanceof Ring){
+                    ((Ring) item).setIDReady();
+                }
+            } else {
+                item.identify();
+            }
         }
     }
 

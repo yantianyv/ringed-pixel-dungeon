@@ -3,10 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
-* 
- * Ringed Pixel Dungeon
- * Copyright (C) 2025-2025 yantianyv
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -21,6 +18,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon.actors.mobs;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
@@ -44,36 +42,36 @@ import com.watabou.utils.Random;
 
 public class GnollTrickster extends Gnoll {
 
-    {
-        spriteClass = GnollTricksterSprite.class;
+	{
+		spriteClass = GnollTricksterSprite.class;
 
-        HP = HT = 20;
-        defenseSkill = 5;
+		HP = HT = 20;
+		defenseSkill = 5;
 
-        EXP = 5;
+		EXP = 5;
 
-        WANDERING = new Wandering();
-        state = WANDERING;
+		WANDERING = new Wandering();
+		state = WANDERING;
 
 		//at quantity of 1 and no upgrades
 		loot = Generator.Category.MISSILE;
 		lootChance = 1f;
 
-        properties.add(Property.MINIBOSS);
-    }
+		properties.add(Property.MINIBOSS);
+	}
 
-    private int combo = 0;
+	private int combo = 0;
 
-    @Override
-    public int attackSkill(Char target) {
-        return 16;
-    }
+	@Override
+	public int attackSkill( Char target ) {
+		return 16;
+	}
 
-    @Override
-    protected boolean canAttack(Char enemy) {
-        return !Dungeon.level.adjacent(pos, enemy.pos)
-                && (super.canAttack(enemy) || new Ballistica(pos, enemy.pos, Ballistica.PROJECTILE).collisionPos == enemy.pos);
-    }
+	@Override
+	protected boolean canAttack( Char enemy ) {
+		return !Dungeon.level.adjacent( pos, enemy.pos )
+				&& (super.canAttack(enemy) || new Ballistica( pos, enemy.pos, Ballistica.PROJECTILE).collisionPos == enemy.pos);
+	}
 
 	@Override
 	public int attackProc( Char enemy, int damage ) {
@@ -88,9 +86,9 @@ public class GnollTrickster extends Gnoll {
 		combo++;
 		int effect = Random.Int(4)+combo;
 
-        if (effect > 2) {
+		if (effect > 2) {
 
-            if (effect >= 6 && enemy.buff(Burning.class) == null) {
+			if (effect >=6 && enemy.buff(Burning.class) == null){
 
 				if (Dungeon.level.flamable[enemy.pos]) {
 					GameScene.add(Blob.seed(enemy.pos, 4, Fire.class));
@@ -98,22 +96,22 @@ public class GnollTrickster extends Gnoll {
 				Buff.affect(enemy, Burning.class).reignite( enemy );
 
 			} else {
-				Buff.affect(enemy, Poison.class).set((effect - 2));
+				Buff.affect(enemy, Poison.class).set((effect - 1));
 			}
 
-        }
-        return damage;
-    }
+		}
+		return damage;
+	}
 
-    @Override
-    protected boolean getCloser(int target) {
-        combo = 0; //if he's moving, he isn't attacking, reset combo.
-        if (state == HUNTING) {
-            return enemySeen && getFurther(target);
-        } else {
-            return super.getCloser(target);
-        }
-    }
+	@Override
+	protected boolean getCloser( int target ) {
+		combo = 0; //if he's moving, he isn't attacking, reset combo.
+		if (state == HUNTING) {
+			return enemySeen && getFurther( target );
+		} else {
+			return super.getCloser( target );
+		}
+	}
 
 	@Override
 	public void aggro(Char ch) {
@@ -143,37 +141,36 @@ public class GnollTrickster extends Gnoll {
 	public void die( Object cause ) {
 		super.die( cause );
 
-        Ghost.Quest.process();
-    }
+		Ghost.Quest.process();
+	}
 
-    protected class Wandering extends Mob.Wandering {
+	protected class Wandering extends Mob.Wandering{
+		@Override
+		protected int randomDestination() {
+			//of two potential wander positions, picks the one closest to the hero
+			int pos1 = super.randomDestination();
+			int pos2 = super.randomDestination();
+			PathFinder.buildDistanceMap(Dungeon.hero.pos, Dungeon.level.passable);
+			if (PathFinder.distance[pos2] < PathFinder.distance[pos1]){
+				return pos2;
+			} else {
+				return pos1;
+			}
+		}
+	}
 
-        @Override
-        protected int randomDestination() {
-            //of two potential wander positions, picks the one closest to the hero
-            int pos1 = super.randomDestination();
-            int pos2 = super.randomDestination();
-            PathFinder.buildDistanceMap(Dungeon.hero.pos, Dungeon.level.passable);
-            if (PathFinder.distance[pos2] < PathFinder.distance[pos1]) {
-                return pos2;
-            } else {
-                return pos1;
-            }
-        }
-    }
+	private static final String COMBO = "combo";
 
-    private static final String COMBO = "combo";
+	@Override
+	public void storeInBundle( Bundle bundle ) {
+		super.storeInBundle(bundle);
+		bundle.put(COMBO, combo);
+	}
 
-    @Override
-    public void storeInBundle(Bundle bundle) {
-        super.storeInBundle(bundle);
-        bundle.put(COMBO, combo);
-    }
-
-    @Override
-    public void restoreFromBundle(Bundle bundle) {
-        super.restoreFromBundle(bundle);
-        combo = bundle.getInt(COMBO);
-    }
+	@Override
+	public void restoreFromBundle( Bundle bundle ) {
+		super.restoreFromBundle( bundle );
+		combo = bundle.getInt( COMBO );
+	}
 
 }

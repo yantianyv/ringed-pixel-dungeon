@@ -222,4 +222,9 @@ public class Buff extends Actor {
             b.detach();
         }
     }
+
+    //持续伤害类 buff 的统一接口（上游 v4）：Char.incomingDOT() 据此汇总下回合伤害
+    public interface DOTbuff {
+        int totalIncomingDMG();
+    }
 }

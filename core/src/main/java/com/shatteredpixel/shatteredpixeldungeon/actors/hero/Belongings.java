@@ -293,6 +293,15 @@ public class Belongings implements Iterable<Item> {
         bundle.put(SECOND_WEP, secondWep);
     }
 
+    public void clear() {
+        backpack.clear();
+        weapon = secondWep = null;
+        armor = null;
+        artifact = null;
+        misc = null;
+        ring1 = ring2 = ring3 = ring4 = ring5 = ring6 = null;
+    }
+
     public void restoreFromBundle(Bundle bundle) {
 
         backpack.clear();

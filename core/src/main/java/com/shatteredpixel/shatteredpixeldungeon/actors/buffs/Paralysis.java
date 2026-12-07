@@ -32,6 +32,8 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Random;
 
+import java.util.HashSet;
+
 public class Paralysis extends FlavourBuff {
 
 	// 晕眩效果的持续时间
@@ -66,6 +68,7 @@ public class Paralysis extends FlavourBuff {
 			if (Dungeon.level.heroFOV[target.pos]) {
 				target.sprite.showStatus(CharSprite.NEUTRAL, Messages.get(this, "out"));
 			}
+			resist.processJustResisted();
 			detach();
 		}
 	}
@@ -107,30 +110,50 @@ public class Paralysis extends FlavourBuff {
 		
 		// 记录伤害值
 		private int damage;
+		private boolean justResisted;
 		
 		// 每个回合减少伤害值，并检查是否需要移除buff
 		@Override
 		public boolean act() {
+			justResisted = false;
 			if (target.buff(Paralysis.class) == null) {
 				damage -= Math.ceil(damage / 10f);
-				if (damage >= 0) detach();
+				if (damage <= 0) detach();
 			}
 			spend(TICK);
 			return true;
 		}
-		
+
+		public void processJustResisted(){
+			justResisted = true;
+			//always acts right after target's next action
+			spend(target.cooldown() - cooldown());
+		}
+
+		@Override
+		public HashSet<Class> immunities() {
+			HashSet<Class> result = new HashSet<>();
+			if (justResisted) {
+				result.add(Paralysis.class);
+			}
+			return result;
+		}
+
 		private static final String DAMAGE = "damage";
+		private static final String JUST_RESISTED = "just_resisted";
 		
 		@Override
 		public void storeInBundle(Bundle bundle) {
 			super.storeInBundle(bundle);
-			damage = bundle.getInt(DAMAGE);
+			bundle.put( DAMAGE, damage );
+			bundle.put( JUST_RESISTED, justResisted );
 		}
 		
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
 			super.restoreFromBundle(bundle);
-			bundle.put( DAMAGE, damage );
+			damage = bundle.getInt(DAMAGE);
+			justResisted = bundle.getBoolean(JUST_RESISTED);
 		}
 	}
 }
