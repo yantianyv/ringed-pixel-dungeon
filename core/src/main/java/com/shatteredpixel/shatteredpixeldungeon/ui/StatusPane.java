@@ -138,7 +138,7 @@ public class StatusPane extends Component {
         add(excessHunger);
 
         hungerText = new BitmapText(PixelScene.pixelFont);
-        hungerText.alpha(0.3f);
+        hungerText.alpha(0.6f);
         add(hungerText);
 
         if (large) {
