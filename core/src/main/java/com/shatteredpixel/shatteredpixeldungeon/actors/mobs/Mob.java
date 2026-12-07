@@ -380,6 +380,7 @@ public abstract class Mob extends Char {
 
         if (paralysed > 0) {
             enemySeen = false;
+            processSwarmIntel(false);
             spend(TICK);
             return true;
         }
@@ -400,7 +401,9 @@ public abstract class Mob extends Char {
         }
         ringpd_extra(enemyInFOV);
 
+        AiState curState = state;
         boolean result = state.act(enemyInFOV, justAlerted);
+        processSwarmIntel(enemyInFOV && state == curState);
 
         //for updating hero FOV
         if (buff(PowerOfMany.PowerBuff.class) != null) {
