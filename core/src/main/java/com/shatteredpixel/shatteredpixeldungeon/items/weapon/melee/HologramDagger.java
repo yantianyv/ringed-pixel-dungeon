@@ -37,7 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.watabou.noosa.audio.Sample;
 
 // 皇帝的新全息匕首：骇客开局武器。没有贴图（纯透明）。
-// 快速武器路线：攻速 1.5 倍、伤害 1~6（攻速与崩溃线占特效模，见 tryCollapse）；
+// 快速武器路线：攻速 1.5 倍、伤害 1~5（攻速与崩溃线占特效模，见 tryCollapse）；
 // 换掉武器效果自然丢弃。
 public class HologramDagger extends MeleeWeapon {
 
@@ -50,10 +50,10 @@ public class HologramDagger extends MeleeWeapon {
         bones = false;
     }
 
-    // 攻速与崩溃线占特效模，伤害低于盗贼初武（6 + 2×等级）
+    // 攻速与崩溃线占特效模，伤害低于盗贼初武（5 + 2×等级）
     @Override
     public int max(int lvl) {
-        return 6
+        return 5
                 + lvl * (tier + 1);
     }
 
