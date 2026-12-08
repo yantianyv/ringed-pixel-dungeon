@@ -39,17 +39,14 @@ public class ItemSpriteSheet {
 	public static TextureFilm ringedFilm = new TextureFilm( Assets.Sprites.ITEMS_RINGED, SIZE, SIZE );
 
 	private static void assignRingedItemRect(int item, int width, int height) {
-		int x = (item - 1000) * SIZE;
+		//帧键必须是去掉 1000 后的槽位号，ItemSprite.frame() 查的就是槽位号；
+		//用完整索引当键会查不中，物品退回整格 16x16，窄物件看起来就贴到了格子左上角
+		int slot = item - 1000;
+		int x = slot * SIZE;
 		int y = 0;
-		ringedFilm.add(item, x, y, x + width, y + height);
+		ringedFilm.add(slot, x, y, x + width, y + height);
 	}
 
-	//半格戒指（8×10）：格内居中放置
-	private static void assignRingedHalfRect(int item, int height) {
-		int x = (item - 1000) * SIZE + 4;
-		int y = 3;
-		ringedFilm.add(item, x, y, x + 8, y + height);
-	}
 
 	private static int xy(int x, int y){
 		x -= 1; y -= 1;
@@ -863,10 +860,10 @@ public class ItemSpriteSheet {
 		assignRingedItemRect(PORTABLE_TERMINAL, 15, 14);
 		assignRingedItemRect(HOLOGRAM_DAGGER, 12, 13);
 		assignRingedItemRect(CRACKED_TERMINAL, 16, 15);
-		assignRingedHalfRect(YOG_RING, 10);
-		assignRingedHalfRect(IRON_RING, 10);
-		assignRingedHalfRect(WEDDING_RING, 10);
-		assignRingedHalfRect(ORIGIN_GEM, 10);
+		assignRingedItemRect(YOG_RING, 12, 13);
+		assignRingedItemRect(IRON_RING, 12, 12);
+		assignRingedItemRect(WEDDING_RING, 12, 13);
+		assignRingedItemRect(ORIGIN_GEM, 12, 12);
 		assignRingedItemRect(SKELETON_KEY, 8, 14);
 		assignRingedItemRect(ARMOR_HACKER, 15, 14);
 		assignRingedItemRect(RINGED_CAKE, 14, 13);
@@ -874,12 +871,12 @@ public class ItemSpriteSheet {
 		assignRingedItemRect(RINGSTRING, 12, 12);
 		assignRingedItemRect(SHARD_OF_HUNGER, 7, 14);
 		assignRingedItemRect(GNOSIS_EYE, 16, 16);
-		assignRingedHalfRect(RING_VOID, 10);
-		assignRingedHalfRect(RING_JADE, 10);
-		assignRingedHalfRect(RING_OBSIDIAN, 10);
-		assignRingedHalfRect(RING_CHINA, 10);
-		assignRingedHalfRect(RING_CRYSTAL, 10);
-		assignRingedHalfRect(RING_GLASS, 10);
+		assignRingedItemRect(RING_VOID, 12, 13);
+		assignRingedItemRect(RING_JADE, 12, 13);
+		assignRingedItemRect(RING_OBSIDIAN, 12, 13);
+		assignRingedItemRect(RING_CHINA, 12, 13);
+		assignRingedItemRect(RING_CRYSTAL, 12, 13);
+		assignRingedItemRect(RING_GLASS, 12, 13);
 	}
 
 	public static class Icons {
@@ -892,9 +889,10 @@ public class ItemSpriteSheet {
 		public static TextureFilm ringedFilm = new TextureFilm( Assets.Sprites.ITEM_ICONS_RINGED, SIZE, SIZE );
 
 		private static void assignRingedIconRect(int item, int width, int height) {
-			int x = (item - 1000) * SIZE;
+			int slot = item - 1000;
+			int x = slot * SIZE;
 			int y = 0;
-			ringedFilm.add(item, x, y, x + width, y + height);
+			ringedFilm.add(slot, x, y, x + width, y + height);
 		}
 
 		//索引 ≥1000 的图标渲染自独立贴图 item_icons_ringed.png；调用方统一走这里落帧
