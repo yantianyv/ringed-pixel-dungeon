@@ -54,6 +54,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.ClericSpell;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.LloydsBeacon;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfKungfu;
@@ -487,6 +488,9 @@ public class DwarfKing extends Mob {
             //Transfusion damages DK and so doesn't need custom logic
             //Lightning has custom logic so that chaining it doesn't DQ for the badge
         } else if (src instanceof Wand && !(src instanceof WandOfLightning)) {
+            Statistics.qualifiedForBossChallengeBadge = false;
+            //Only damage-dealing spells from the Cleric
+        } else if (src instanceof ClericSpell) {
             Statistics.qualifiedForBossChallengeBadge = false;
         }
 

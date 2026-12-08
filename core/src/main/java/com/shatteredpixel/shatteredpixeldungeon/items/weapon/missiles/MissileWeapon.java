@@ -23,6 +23,8 @@
  */
 package com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles;
 
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.quest.vault.VaultBossElemental;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Crystal;
 import java.util.ArrayList;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -315,8 +317,12 @@ abstract public class MissileWeapon extends Weapon {
 			SpiritBow bow = Dungeon.hero.belongings.getItem(SpiritBow.class);
 			//如果弓箭不为空，并且弓箭的附魔不为空，并且英雄没有魔法免疫状态
 			if (bow != null && bow.enchantment != null && Dungeon.hero.buff(MagicImmune.class) == null) {
-				//使用弓箭的附魔进行伤害计算
-				damage = bow.enchantment.proc(this, attacker, defender, damage);
+				if (bow.enchantment instanceof Crystal){
+					//crystal tracks its state on the owner weapon, so it must proc on the bow
+					damage = bow.enchantment.proc(bow, attacker, defender, damage);
+				} else {
+					damage = bow.enchantment.proc(this, attacker, defender, damage);
+				}
 			}
 		}
 
@@ -436,7 +442,9 @@ abstract public class MissileWeapon extends Weapon {
 		//如果耐久度大于0并且没有产生效果
 		if (durability > 0 && !spawnedForEffect){
 			//attempt to stick the missile weapon to the enemy, just drop it if we can't.
-			if (sticky && enemy != null && enemy.isActive() && enemy.alignment != Char.Alignment.ALLY){
+			//ALL projectiles stick to the vault boss elemental, as it has custom logic for it
+			boolean doesStick = sticky || enemy instanceof VaultBossElemental;
+			if (doesStick && enemy != null && enemy.isActive() && enemy.alignment != Char.Alignment.ALLY){
 				PinCushion p = Buff.affect(enemy, PinCushion.class);
 				if (p.target == enemy){
 					p.stick(this);
@@ -480,9 +488,9 @@ abstract public class MissileWeapon extends Weapon {
 	public float durabilityPerUse( int level ){
 		float usages = baseUses * (float)(Math.pow(1.5f, level));
 
-		//+33%/50% durability
+		//+50%/75% durability
 		if (Dungeon.hero != null && Dungeon.hero.hasTalent(Talent.DURABLE_PROJECTILES)){
-			usages *= 1f + (1+Dungeon.hero.pointsInTalent(Talent.DURABLE_PROJECTILES))/6f;
+			usages *= 1.25f + (0.25f*Dungeon.hero.pointsInTalent(Talent.DURABLE_PROJECTILES));
 		}
 		if (holster) {
 			usages *= MagicalHolster.HOLSTER_DURABILITY_FACTOR;
@@ -494,6 +502,10 @@ abstract public class MissileWeapon extends Weapon {
         // if (Dungeon.hero != null) {
         //     usages *= RingOfMagicshooting.durabilityMultiplier(Dungeon.hero);
         // }
+
+        if (enchantment instanceof Crystal){
+        	usages = Math.min(usages/2f, 30); //cannot exceed 30 uses with crystal enchant
+        }
 
         //at 100 uses, items just last forever.
         if (usages >= 100f) {
@@ -510,6 +522,24 @@ abstract public class MissileWeapon extends Weapon {
 		}
 	}
 	
+	@Override
+	public Weapon enchant(Enchantment ench) {
+		if (ench instanceof Crystal){
+			((Crystal) ench).setThrownWep();
+			//start repairing if thrown wep was already damaged
+			if (durability < MAX_DURABILITY) {
+				Buff.affect(Dungeon.hero, Crystal.CrystalRepair.class);
+			}
+		}
+		UpgradedSetTracker tracker = Buff.affect(Dungeon.hero, UpgradedSetTracker.class);
+		if (ench == null){
+			tracker.appliedEnchants.remove(setID);
+		} else {
+			tracker.appliedEnchants.put(setID, ench.getClass());
+		}
+		return super.enchant(ench);
+	}
+
 	protected void decrementDurability(){
 		if (critical_tag) {
 			critical_tag = false;
@@ -662,6 +692,7 @@ abstract public class MissileWeapon extends Weapon {
 			return true;
 		} else {
 			extraThrownLeft = false;
+			UpgradedSetTracker.filterEnchantOnPickup(hero, this);
 			return super.doPickUp(hero, pos);
 		}
 	}
@@ -845,6 +876,7 @@ abstract public class MissileWeapon extends Weapon {
 	public static class UpgradedSetTracker extends Buff {
 
 		public HashMap<Long, Integer> levelThresholds = new HashMap<>();
+		public HashMap<Long, Class<? extends Enchantment>> appliedEnchants = new HashMap<>();
 
 		public static boolean pickupValid(Hero h, MissileWeapon w){
 			if (h.buff(UpgradedSetTracker.class) != null){
@@ -857,8 +889,23 @@ abstract public class MissileWeapon extends Weapon {
 			return true;
 		}
 
+		//if a picked up thrown weapon has an enchant that doesn't match with the most recent application
+		//we cleanse it, to prevent exploits. Currently this assumes enchants are only ever cleared via upgrading
+		public static void filterEnchantOnPickup(Hero h, MissileWeapon w){
+			if (h.buff(UpgradedSetTracker.class) != null){
+				Class<? extends Enchantment> enchantCLS = h.buff(UpgradedSetTracker.class).appliedEnchants.get(w.setID);
+				if (enchantCLS != null && w.enchantment != null && w.enchantment.getClass() != enchantCLS){
+					w.enchantment = null;
+					w.curseInfusionBonus = false; //must be false as no enchantment
+				}
+			}
+		}
+
 		public static final String SET_IDS = "set_ids";
 		public static final String SET_LEVELS = "set_levels";
+
+		public static final String SET_IDS_ENCHANTS = "set_ids_enchants";
+		public static final String SET_ENCHANTS = "set_enchants";
 
 		@Override
 		public void storeInBundle(Bundle bundle) {
@@ -873,6 +920,17 @@ abstract public class MissileWeapon extends Weapon {
 			}
 			bundle.put(SET_IDS, IDs);
 			bundle.put(SET_LEVELS, levels);
+
+			IDs = new long[appliedEnchants.size()];
+			Class[] enchants = new Class[appliedEnchants.size()];
+			i = 0;
+			for (Long ID : appliedEnchants.keySet()){
+				IDs[i] = ID;
+				enchants[i] = appliedEnchants.get(ID);
+				i++;
+			}
+			bundle.put(SET_IDS_ENCHANTS, IDs);
+			bundle.put(SET_ENCHANTS, enchants);
 		}
 
 		@Override
@@ -883,6 +941,18 @@ abstract public class MissileWeapon extends Weapon {
 			levelThresholds.clear();
 			for (int i = 0; i <IDs.length; i++){
 				levelThresholds.put(IDs[i], levels[i]);
+			}
+
+			// pre-v4.0.0 saves
+			if (!bundle.contains(SET_IDS_ENCHANTS)){
+				appliedEnchants = new HashMap<>();
+			} else {
+				IDs = bundle.getLongArray(SET_IDS_ENCHANTS);
+				Class[] enchants = bundle.getClassArray(SET_ENCHANTS);
+				appliedEnchants.clear();
+				for (int i = 0; i < IDs.length; i++){
+					appliedEnchants.put(IDs[i], enchants[i]);
+				}
 			}
 		}
 	}

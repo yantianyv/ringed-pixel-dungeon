@@ -69,6 +69,7 @@ import com.shatteredpixel.shatteredpixeldungeon.effects.particles.PitfallParticl
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.PoisonParticle;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.ShadowParticle;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.SparkParticle;
+import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
@@ -1187,7 +1188,12 @@ public class CursedWand {
             if (origin == null || user != Dungeon.hero || !Dungeon.hero.belongings.contains(origin)) {
                 return false;
             }
-            origin.detach(Dungeon.hero.belongings.backpack);
+            if (origin.isEquipped(Dungeon.hero) && origin instanceof EquipableItem) {
+                origin.cursed = false;
+                ((EquipableItem) origin).doUnequip(Dungeon.hero, false);
+            } else {
+                origin.detach(Dungeon.hero.belongings.backpack);
+            }
             Item result;
             do {
                 result = Generator.randomUsingDefaults(Random.oneOf(Generator.Category.RING, Generator.Category.ARMOR,
