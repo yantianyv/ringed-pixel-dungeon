@@ -80,7 +80,6 @@ public class StatusPane extends Component {
 	private boolean large;
 
 	private HungerGauge hungerGauge;
-	private static final int HP_W_LARGE = 128 - HungerGauge.widthFor(true) - 6;
 
 	//potentially extends the hero portrait space to avoid some cutouts
 	public static float heroPaneExtraWidth = 0;
@@ -226,8 +225,9 @@ public class StatusPane extends Component {
 
 		bg.x = x + heroPaneExtraWidth;
 		bg.y = y;
-		if (large)  bg.size( 160, bg.height );
-		else        bg.size(hpBarMaxWidth + 32 + HungerGauge.widthFor(false) + 6, bg.height );
+		//右端额外让出饱腹计宽度，血条本身仍是原版 128 宽
+		if (large)  bg.size( 160 + HungerGauge.widthFor(true) + 10, bg.height );
+		else        bg.size(hpBarMaxWidth + 32 + HungerGauge.widthFor(false) + 8, bg.height );
 
 		avatar.x = bg.x - avatar.width / 2f + 15;
 		avatar.y = bg.y - avatar.height / 2f + 16;
@@ -243,15 +243,12 @@ public class StatusPane extends Component {
 			exp.x = x + 30;
 			exp.y = y + 30;
 
-			hp.frame(0, 103, HP_W_LARGE, 9);
-			shieldHP.frame(0, 112, HP_W_LARGE, 9);
-			Dot.frame(0, 103, HP_W_LARGE, 9);
 			hp.x = shieldHP.x = Dot.x = x + 30;
 			hp.y = shieldHP.y = Dot.y = y + 19;
 
-			hungerGauge.setPos(hp.x + hp.width + 4, hp.y);
+			hungerGauge.setPos(hp.x + hp.width + 5, hp.y);
 
-			hpText.x = hp.x + (hp.width - hpText.width())/2f;
+			hpText.x = hp.x + (128 - hpText.width())/2f;
 			hpText.y = hp.y + 1;
 			PixelScene.align(hpText);
 
@@ -295,7 +292,7 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = hpleft;
 			hp.y = shieldHP.y = Dot.y = y + 2;
 
-			hungerGauge.setPos(hp.x + hp.width + 3, hp.y);
+			hungerGauge.setPos(hp.x + hp.width + 1, hp.y);
 
 			hpText.scale.set(PixelScene.align(0.5f));
 			hpText.x = hp.x + 1;

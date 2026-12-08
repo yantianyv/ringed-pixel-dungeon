@@ -31,72 +31,86 @@ import com.shatteredpixel.shatteredpixeldungeon.items.trinkets.ShardOfHunger;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
+import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.ui.Component;
 
 /**
- * 饱腹计：五格点亮表示正常饱食度，下方细线表示超出上限的部分。
- * 正常为橙、超额为绿、挨饿时熄灭并闪红。溢出细线按饱腹上限取满，
- * 上限随饥饿碎片提升；大胃王把溢出转为治疗前也在此线内。
+ * 饱腹计：自带外框的独立小条，占用生命条右侧的独立位置。
+ * 内区按饱食度填充，颜色随状态切换（饱食橙、超额绿、挨饿闪红）；
+ * 超出饱腹上限的部分单独画在底部溢出轨上，与原血条互不干扰。
  */
 public class HungerGauge extends Component {
 
-	public static final int PIPS = 5;
+	//图集内两套外框与配套色条的位置（见 tools/sprite_lab/gen_status_gauge_frame.py）
+	private static final int FRAME_WIDE_Y = 128;
+	private static final int FRAME_NARROW_Y = 138;
+	private static final int FRAME_WIDE_W = 44;
+	private static final int FRAME_NARROW_W = 30;
+	private static final int FRAME_H = 9;
 
-	private static final int COLOR_FED = 0xC68749;
-	private static final int COLOR_EXCESS = 0x8FBF4A;
-	private static final int COLOR_EMPTY = 0x3A3A33;
-	private static final int COLOR_STARVING = 0xC33A2A;
+	private static final int FILL_X = 46;
+	private static final int FILL_W = 42;
+	private static final int FILL_NARROW_W = 28;
+	private static final int FILL_H = 6;
+	private static final int OVF_WIDE_Y = 134;
+	private static final int OVF_NARROW_Y = 144;
+	private static final int EXCESS_WIDE_Y = 150;
+	private static final int EXCESS_NARROW_Y = 158;
 
-	private final Image[] pips = new Image[PIPS];
+	private final NinePatch frame;
+	private final Image fill;
+	private final Image excessFill;
 	private final Image overflow;
-	private final int pipSize;
-	private final int pipGap;
-	private final int lineHeight;
+
+	private final int fillW;
 
 	private float blink;
 
 	public HungerGauge( boolean large ) {
 		super();
 
-		pipSize = large ? 4 : 3;
-		pipGap = large ? 1 : 1;
-		lineHeight = large ? 1 : 1;
-
 		String asset = Assets.Interfaces.STATUS;
-		for (int i = 0; i < PIPS; i++) {
-			pips[i] = new Image(asset, 4, 104, pipSize, pipSize);
-			add(pips[i]);
-		}
 
-		overflow = new Image(asset, 4, 104, volumeWidth(), lineHeight);
-		overflow.color(COLOR_EXCESS);
+		int frameX = 0;
+		int frameY = large ? FRAME_WIDE_Y : FRAME_NARROW_Y;
+		int frameW = large ? FRAME_WIDE_W : FRAME_NARROW_W;
+		fillW = large ? FILL_W : FILL_NARROW_W;
+
+		frame = new NinePatch(asset, frameX, frameY, frameW, FRAME_H, 1, 1, 1, 1);
+		frame.size(frameW, FRAME_H);
+		add(frame);
+
+		fill = new Image(asset, FILL_X, large ? FRAME_WIDE_Y : FRAME_NARROW_Y, fillW, FILL_H);
+		add(fill);
+
+		excessFill = new Image(asset, 0, large ? EXCESS_WIDE_Y : EXCESS_NARROW_Y, fillW, FILL_H);
+		add(excessFill);
+
+		overflow = new Image(asset, FILL_X, large ? OVF_WIDE_Y : OVF_NARROW_Y, fillW, 1);
 		add(overflow);
 
-		width = volumeWidth();
-		height = pipSize + 1 + lineHeight;
-	}
-
-	private int volumeWidth() {
-		return PIPS * pipSize + (PIPS - 1) * pipGap;
+		width = frameW;
+		height = FRAME_H;
 	}
 
 	public static int widthFor( boolean large ) {
-		int size = large ? 4 : 3;
-		int gap = 1;
-		return PIPS * size + (PIPS - 1) * gap;
+		return large ? FRAME_WIDE_W : FRAME_NARROW_W;
+	}
+
+	public static int heightFor() {
+		return FRAME_H;
 	}
 
 	@Override
 	protected void layout() {
-		float left = x;
-		for (Image pip : pips) {
-			pip.x = left;
-			pip.y = y;
-			PixelScene.align(pip);
-			left += pipSize + pipGap;
-		}
+		frame.x = x;
+		frame.y = y;
 
-		overflow.y = y + pipSize + 1;
+		fill.x = excessFill.x = x + 1;
+		fill.y = excessFill.y = y + 1;
+
+		overflow.x = x + 1;
+		overflow.y = y + FRAME_H - 3;
 		PixelScene.align(overflow);
 	}
 
@@ -115,35 +129,29 @@ public class HungerGauge extends Component {
 		boolean starving = satiety <= 0;
 		boolean excess = satiety > Hunger.STARVING;
 
-		int lit = starving ? 0 : Math.round(Math.min(1f, satiety / Hunger.STARVING) * PIPS);
-		int color = starving ? COLOR_STARVING : excess ? COLOR_EXCESS : COLOR_FED;
-
-		for (int i = 0; i < PIPS; i++) {
-			pips[i].color(i < lit ? color : COLOR_EMPTY);
+		//满腹以内用橙色条，超额时改用绿色条，两者共用同一裁切比例
+		Image active = excess ? excessFill : fill;
+		fill.visible = !starving && !excess;
+		excessFill.visible = !starving && excess;
+		if (!starving) {
+			active.scale.x = Math.max(0.02f, Math.min(1f, satiety / Hunger.STARVING));
 		}
 
+		//溢出单独一条，按当前饱腹上限取满
 		if (excess) {
 			float ceiling = Hunger.STARVING + Math.max(ShardOfHunger.extraHunger(), 2550f);
-			float ratio = (satiety - Hunger.STARVING) / (ceiling - Hunger.STARVING);
 			overflow.visible = true;
-			overflow.x = x;
-			overflow.scale.x = Math.max(0.04f, Math.min(1f, ratio));
+			overflow.scale.x = Math.max(0.02f, Math.min(1f, (satiety - Hunger.STARVING) / (ceiling - Hunger.STARVING)));
 		} else {
 			overflow.visible = false;
 		}
 
 		if (starving) {
 			blink += Game.elapsed * 2.2f;
-			setAlpha(0.55f + 0.45f * Math.abs((float) Math.cos(blink)));
+			float pulse = 0.55f + 0.45f * Math.abs((float) Math.cos(blink));
+			frame.alpha(pulse);
 		} else {
-			setAlpha(1f);
+			frame.alpha(1f);
 		}
-	}
-
-	private void setAlpha( float value ) {
-		for (Image pip : pips) {
-			pip.alpha(value);
-		}
-		overflow.alpha(value);
 	}
 }
