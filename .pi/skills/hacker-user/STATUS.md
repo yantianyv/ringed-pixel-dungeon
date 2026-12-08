@@ -184,3 +184,18 @@
 2. 解析两侧所有 `X.classes = new Class<?>[]{...}`，键必须带前缀（只写 `classes` 会让所有类别撞成同一个键，漏报）
 3. 反查「我方存在但全仓库无引用」的类（本轮 14 个，除 `WallOcclusionTilemap` 外上游同样未引用）
 4. 对每个两侧都有的文件，比对「上游提到而我方同文件没提到的类名」，可发现被删掉的接线
+
+## 2026-12-08 墙壁遮挡阴影接入（c896dad16）
+
+`tiles/WallOcclusionTilemap.java` 一直存在但未接线，现已接入 `GameScene`：
+
+- 图层顺序：`visualGrid` 之后、`terrainFeatures` 之前 —— 阴影压在地面/网格/自定义地毯之上，被植物与陷阱图标盖住
+- 刷新点：`resetMap()`、`updateMap()`、`updateMap(cell)` 三处
+- **帧数兜底**：图集 `environment/occlusion_shadows.png` 128×128 = 64 帧，但组合索引理论上能到 `WALL_ABOVE(40)+WALL_LEFT_BOTH(4)+WALL_RIGHT_BOTH(32)=76`；`TextureFilm.get()` 越界返回 `null`（不抛异常），会静默画出异常帧。已加 `FRAMES=64` 兜底并计数 `clampedCells`
+- 实测 depth 1/2/5/6/10/11/15/16/19/20/21 越界格数全为 0，即上游的索引设计是安全的，兜底只作保险
+
+调试命令：
+- `occ 1` / `occ 0`：运行时开关该图层，用于 A/B 对比
+- `occscan`：全图重算一遍，返回越界兜底格数
+
+阴影带来的可见变化很轻（墙根一条渐深、门口一条渐变），差异像素集中在墙基一行的水平带上，属正常；不影响视野、记忆地图与怪物可见性。
