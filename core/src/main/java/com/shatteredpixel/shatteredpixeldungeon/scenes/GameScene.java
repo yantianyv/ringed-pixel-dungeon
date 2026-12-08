@@ -980,6 +980,11 @@ public class GameScene extends PixelScene {
 
     private synchronized void addMobSprite(Mob mob) {
         CharSprite sprite = mob.sprite();
+        //贴图构造失败时 Reflection 会返回 null，跳过而不是让整个场景崩掉
+        if (sprite == null) {
+            Game.reportException(new RuntimeException("missing sprite for mob " + mob.getClass().getName()));
+            return;
+        }
         sprite.visible = sprite.visibleOutOfFFOV || Dungeon.level.heroFOV[mob.pos];
         mobs.add(sprite);
         sprite.link(mob);

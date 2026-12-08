@@ -870,7 +870,17 @@ public abstract class Wand extends Item {
                     + (SCALING_CHARGE_ADDITION * Math.pow(scalingFactor, missingCharges)));
 
             if (Regeneration.regenOn()) {
-                partialCharge += (1f / turnsToCharge) * RingOfEnergy.wandChargeMultiplier(target);
+                float chargeToGain = 1f / turnsToCharge;
+                chargeToGain *= RingOfEnergy.rechargeSpeedMultiplier(target);
+
+                //轻读天赋加成法杖充能（牧师专属天赋除外）
+                if (target instanceof Hero
+                        && ((Hero) target).heroClass != HeroClass.CLERIC
+                        && ((Hero) target).hasTalent(Talent.LIGHT_READING)) {
+                    chargeToGain *= 1f + (0.2f * ((Hero) target).pointsInTalent(Talent.LIGHT_READING) / 3f);
+                }
+
+                partialCharge += chargeToGain;
             }
 
             for (Recharging bonus : target.buffs(Recharging.class)) {

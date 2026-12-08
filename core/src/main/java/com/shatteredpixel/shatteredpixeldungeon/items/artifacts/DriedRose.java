@@ -673,7 +673,7 @@ public class DriedRose extends Artifact {
 
                 //heals to full over 500 turns
                 if (ghost.HP < ghost.HT && Regeneration.regenOn()) {
-                    partialCharge += (ghost.HT / 500f) * RingOfEnergy.artifactChargeMultiplier(target);
+                    partialCharge += (ghost.HT / 500f) * rechargeSpeedMultiplier(target);
                     updateQuickslot();
 
                     while (partialCharge > 1) {
@@ -692,7 +692,7 @@ public class DriedRose extends Artifact {
                     && target.buff(MagicImmune.class) == null
                     && Regeneration.regenOn()) {
                 //500 turns to a full charge
-                partialCharge += (1 / 5f * RingOfEnergy.artifactChargeMultiplier(target));
+                partialCharge += (1 / 5f * rechargeSpeedMultiplier(target));
                 while (partialCharge > 1) {
                     charge++;
                     partialCharge--;

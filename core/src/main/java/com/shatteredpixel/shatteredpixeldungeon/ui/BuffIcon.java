@@ -24,14 +24,16 @@ package com.shatteredpixel.shatteredpixeldungeon.ui;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.watabou.noosa.Image;
+import com.watabou.gltextures.TextureCache;
 import com.watabou.noosa.TextureFilm;
 
 public class BuffIcon extends Image {
 
 	private static TextureFilm smallFilm;
-	private static final int SML_SIZE = 7;
-
 	private static TextureFilm largeFilm;
+	private static TextureFilm smallRingedFilm;
+	private static TextureFilm largeRingedFilm;
+	private static final int SML_SIZE = 7;
 	private static final int LRG_SIZE = 16;
 
 	private final boolean large;
@@ -53,7 +55,21 @@ public class BuffIcon extends Image {
 		buff.tintIcon(this);
 	}
 
+	//Ringed 图标位处独立图集，索引 1000 起
+	public static final int RINGED_BASE = 1000;
+
 	public void refresh(int icon){
+		if (icon >= RINGED_BASE) {
+			int slot = icon - RINGED_BASE;
+			if (large) {
+				if (largeRingedFilm == null) largeRingedFilm = new TextureFilm(TextureCache.get(Assets.Interfaces.BUFFS_LARGE_RINGED), LRG_SIZE, LRG_SIZE);
+				frame(largeRingedFilm.get(slot));
+			} else {
+				if (smallRingedFilm == null) smallRingedFilm = new TextureFilm(TextureCache.get(Assets.Interfaces.BUFFS_SMALL_RINGED), SML_SIZE, SML_SIZE);
+				frame(smallRingedFilm.get(slot));
+			}
+			return;
+		}
 		if (large){
 			if (largeFilm == null) largeFilm = new TextureFilm(texture, LRG_SIZE, LRG_SIZE);
 			frame(largeFilm.get(icon));

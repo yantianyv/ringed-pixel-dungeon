@@ -134,13 +134,14 @@ public class BuffIndicator extends Component {
 	public static final int ILLUMINATED = 81;
 	public static final int TRINITY_FORM= 82;
 	public static final int MANY_POWER  = 83;
-	public static final int CHEAT       = 84;
 	public static final int SEAL_SHIELD = 84;
 	public static final int THROWN_WEP  = 85;
-	public static final int GNOSIS_EYE  = 86;
-	// 骇客
-	public static final int HACKED = 87;
-	public static final int OVERCLOCK = 88;
+
+	//Ringed 图标取自独立图集，索引 1000 起，实际槽位 = 索引 - 1000
+	public static final int HACKED      = 1000;
+	public static final int OVERCLOCK   = 1001;
+	public static final int CHEAT       = 1002;
+	public static final int GNOSIS_EYE  = 1003;
 
 	public static final int SIZE_SMALL  = 7;
 	public static final int SIZE_LARGE  = 16;

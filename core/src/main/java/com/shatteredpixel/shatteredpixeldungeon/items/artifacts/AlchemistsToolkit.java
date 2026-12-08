@@ -266,7 +266,7 @@ public class AlchemistsToolkit extends Artifact {
             //to a max of 12 energy per hero level
             //This means that energy absorbed into the kit is recovered in 5 hero levels
             float chargeGain = (2 + level()) * levelPortion;
-            chargeGain *= RingOfEnergy.artifactChargeMultiplier(target);
+            chargeGain *= rechargeSpeedMultiplier(target);
             partialCharge += chargeGain;
 
             //charge is in increments of 1 energy.

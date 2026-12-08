@@ -203,12 +203,22 @@ public class MonkEnergy extends Buff implements ActionIndicator.Action {
         }
         energyGain *= enGainMulti;
 
-        energy = Math.min(energy + energyGain, energyCap());
+        energy += energyGain;
+        //徒手连击进行中允许超上限
+        if (target.buff(MonkAbility.UnarmedAbilityTracker.class) == null) {
+            energy = Math.min(energy, energyCap());
+        }
 
         if (energy >= 1 && cooldown == 0) {
             ActionIndicator.setAction(this);
         }
         BuffIndicator.refreshHero();
+    }
+
+    @Override
+    public void detach() {
+        super.detach();
+        ActionIndicator.clearAction();
     }
 
     //10 at base, 20 at level 30

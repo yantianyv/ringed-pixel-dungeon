@@ -327,6 +327,19 @@ public final class DebugServer {
                 if (!sb.toString().contains("FINAL")) sb.append("no final room");
                 return sb.toString();
             }
+            case "buff": {
+                String name = parts[1];
+                Class<?> cls = Class.forName("com.shatteredpixel.shatteredpixeldungeon.actors.buffs." + name);
+                com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff b = com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.affect(
+                        hero, cls.asSubclass(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.class));
+                return "buff " + name + " attached";
+            }
+            case "clearbuffs": {
+                for (com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff b : hero.buffs().toArray(new com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff[0])) {
+                    b.detach();
+                }
+                return "buffs cleared";
+            }
             case "trans": {
                 StringBuilder sb = new StringBuilder();
                 for (LevelTransition t : Dungeon.level.transitions) {

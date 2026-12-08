@@ -45,6 +45,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfLullaby;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRetribution;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTransmutation;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll;
@@ -160,6 +161,7 @@ public class UnstableSpellbook extends Artifact {
                 //cannot roll transmutation
                 || (scroll instanceof ScrollOfTransmutation));
 
+        scroll.talentChance = 0;  //spellbook does not trigger on-scroll talents
         scroll.anonymize();
         curItem = scroll;
         curUser = hero;
@@ -183,6 +185,7 @@ public class UnstableSpellbook extends Artifact {
 						Scroll scroll = Reflection.newInstance(ExoticScroll.regToExo.get(fScroll.getClass()));
 						curItem = scroll;
 						charge--;
+						scroll.talentChance = 0;
 						scroll.anonymize();
 						checkForArtifactProc(curUser, scroll);
 						scroll.doRead();
@@ -215,7 +218,7 @@ public class UnstableSpellbook extends Artifact {
     private void checkForArtifactProc(Hero user, Scroll scroll) {
         //if the base scroll (exotics all match) is an AOE effect, then also trigger illuminate
         if (scroll instanceof ScrollOfLullaby
-                || scroll instanceof ScrollOfRemoveCurse || scroll instanceof ScrollOfTerror) {
+                || scroll instanceof ScrollOfRetribution || scroll instanceof ScrollOfTerror) {
             for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
                 if (Dungeon.level.heroFOV[mob.pos]) {
                     artifactProc(mob, visiblyUpgraded(), 1);
@@ -242,6 +245,7 @@ public class UnstableSpellbook extends Artifact {
 		public boolean act() {
 			curUser = Dungeon.hero;
 			curItem = scroll;
+			scroll.talentChance = 0;
 			scroll.anonymize();
 			Game.runOnRenderThread(new Callback() {
 				@Override
@@ -366,7 +370,7 @@ public class UnstableSpellbook extends Artifact {
                 //120 turns to charge at full, 80 turns to charge at 0/8
                 // float chargeGain = 1 / (120f - (chargeCap - charge) * 5f);
                 float chargeGain = (float) (chargeCap - charge) / (float) (chargeCap) * 0.0126f;
-                chargeGain *= RingOfEnergy.artifactChargeMultiplier(target);
+                chargeGain *= rechargeSpeedMultiplier(target);
                 partialCharge += chargeGain;
 
                 while (partialCharge >= 1) {

@@ -74,6 +74,9 @@ public class Assets {
 	}
 
 	public static class Interfaces {
+	public static final String ICONS_RINGED = "interfaces/icons_ringed.png";
+	public static final String BUFFS_SMALL_RINGED = "interfaces/buffs_ringed.png";
+	public static final String BUFFS_LARGE_RINGED = "interfaces/large_buffs_ringed.png";
 	public static final String TALENT_ICONS_RINGED = "interfaces/talent_icons_ringed.png";
 	public static final String HERO_ICONS_RINGED = "interfaces/hero_icons_ringed.png";
 	public static final String APPRECIATION_CODE = "interfaces/appreciation_code.jpg";
@@ -278,7 +281,6 @@ public class Assets {
 	public static final String BIG_FAT_FISH = "sprites/big_fat_fish.png";
 	public static final String SLIME_WITH_RING = "sprites/slime_with_ring.png";
 	public static final String VIPER = "sprites/viper.png";
-	public static final String RED_SENTRY = "sprites/red_sentry.png";
 		public static final String ITEMS        = "sprites/items.png";
 		public static final String ITEM_ICONS   = "sprites/item_icons.png";
 

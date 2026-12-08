@@ -144,6 +144,13 @@ public enum Icons {
 		return get( this );
 	}
 	
+	//Ringed 自有图标取自独立图集，避免与上游共享图集的帧位冲突
+	private static Image ringed( int x, int y, int w, int h ) {
+		Image icon = new Image( Assets.Interfaces.ICONS_RINGED );
+		icon.frame( icon.texture.uvRectBySize( x, y, w, h ) );
+		return icon;
+	}
+
 	public static Image get( Icons type ) {
 		Image icon = new Image( Assets.Interfaces.ICONS );
 		switch (type) {
@@ -397,11 +404,9 @@ public enum Icons {
 				icon.frame( icon.texture.uvRectBySize( 186, 80, 10, 10 ) );
 				break;
 			case INVI_ALERT:
-				icon.frame(icon.texture.uvRectBySize(8, 88, 8, 8));
-				break;
+				return ringed(0, 0, 8, 8);
 			case RING_STRING:
-				icon.frame(icon.texture.uvRectBySize(226, 80, 10, 10));
-				break;
+				return ringed(8, 0, 10, 10);
 			case SEED_POUCH:
 				icon.frame( icon.texture.uvRectBySize( 196, 80, 10, 10 ) );
 				break;

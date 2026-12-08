@@ -248,7 +248,7 @@ public class CloakOfShadows extends Artifact {
             if (charge < chargeCap && !cursed && target.buff(MagicImmune.class) == null) {
                 if (activeBuff == null && Regeneration.regenOn()) {
                     float turnsToCharge = (35 + charge);
-                    turnsToCharge /= RingOfEnergy.artifactChargeMultiplier(target);
+                    turnsToCharge /= rechargeSpeedMultiplier(target);
                     float chargeToGain = (1f / turnsToCharge);
                     if (!isEquipped(Dungeon.hero)) {
                         chargeToGain *= 0.75f * Dungeon.hero.pointsInTalent(Talent.LIGHT_CLOAK) / 3f;

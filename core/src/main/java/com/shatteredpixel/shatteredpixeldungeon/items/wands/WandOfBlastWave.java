@@ -35,6 +35,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Effects;
 import com.shatteredpixel.shatteredpixeldungeon.effects.MagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Pushing;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MagesStaff;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.Door;
@@ -103,7 +105,7 @@ public class WandOfBlastWave extends DamageWand {
                 if ((ch.isAlive() || ch.flying || !Dungeon.level.pit[ch.pos])
                         && ch.pos == bolt.collisionPos + i) {
                     Ballistica trajectory = new Ballistica(ch.pos, ch.pos + i, Ballistica.MAGIC_BOLT);
-                    int strength = 1 + Math.round(buffedLvl() / 2f);
+                    int strength = Math.round(1.5f + buffedLvl() / 2f);
                     throwChar(ch, trajectory, strength, false, true, this);
                 }
 
@@ -187,7 +189,8 @@ public class WandOfBlastWave extends DamageWand {
                     if (ch.isActive()) {
                         Paralysis.prolong(ch, Paralysis.class, 1 + finalDist / 2f);
                     } else if (ch == Dungeon.hero) {
-                        if (cause instanceof WandOfBlastWave) {
+                        //弹性附魔的弹开同样计入误伤徽章
+                        if (cause instanceof Wand || cause instanceof Weapon.Enchantment) {
                             Badges.validateDeathFromFriendlyMagic();
                         }
                         GLog.n(Messages.get(WandOfBlastWave.class, "knockback_ondeath"));
@@ -216,7 +219,7 @@ public class WandOfBlastWave extends DamageWand {
 
 		if (defender.buff(Paralysis.class) != null && defender.buff(BWaveOnHitTracker.class) == null){
 			defender.buff(Paralysis.class).detach();
-			int dmg = Random.NormalIntRange(6+buffedLvl(), 12+2*buffedLvl());
+			int dmg = Hero.heroDamageIntRange(8+2*buffedLvl(), 12+3*buffedLvl());
 			defender.damage(Math.round(procChanceMultiplier(attacker) * dmg), this);
 			BlastWave.blast(defender.pos);
 			Sample.INSTANCE.play( Assets.Sounds.BLAST );

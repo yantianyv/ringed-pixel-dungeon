@@ -58,8 +58,11 @@ public class Burning extends Buff implements Hero.Doom, Buff.DOTbuff {
     private float left;
     private boolean acted = false; //whether the debuff has done any damage at all yet
     private int burnIncrement = 0; //for tracking burning of hero items
+    //预先掷出下一跳伤害，让血条 DoT 预估更准
+    private int nextHit = 0;
 
     private static final String LEFT = "left";
+    private static final String NEXT_DMG = "next_dmg";
     private static final String ACTED = "acted";
     private static final String BURN = "burnIncrement";
 
@@ -74,6 +77,7 @@ public class Burning extends Buff implements Hero.Doom, Buff.DOTbuff {
         bundle.put(LEFT, left);
         bundle.put(ACTED, acted);
         bundle.put(BURN, burnIncrement);
+        bundle.put(NEXT_DMG, nextHit);
     }
 
     @Override
@@ -82,6 +86,10 @@ public class Burning extends Buff implements Hero.Doom, Buff.DOTbuff {
         left = bundle.getFloat(LEFT);
         acted = bundle.getBoolean(ACTED);
         burnIncrement = bundle.getInt(BURN);
+        //旧档没有该字段，保持 0 由首次结算补掷
+        if (bundle.contains(NEXT_DMG)) {
+            nextHit = bundle.getInt(NEXT_DMG);
+        }
     }
 
     @Override
@@ -93,7 +101,11 @@ public class Burning extends Buff implements Hero.Doom, Buff.DOTbuff {
 
     @Override
     public int totalIncomingDMG() {
-        return Math.round((1 + 3 + Dungeon.scalingDepth() / 4f) * left / 2f);
+        if (nextHit == 0) {
+            nextHit = Random.NormalIntRange(1, 3 + Dungeon.scalingDepth() / 4);
+        }
+        float avgDmg = 2 + Dungeon.scalingDepth() / 8f;
+        return (int) Math.round(nextHit + Math.ceil(left - 1) * avgDmg);
     }
 
     @Override
@@ -108,7 +120,11 @@ public class Burning extends Buff implements Hero.Doom, Buff.DOTbuff {
         } else if (target.isAlive() && !target.isImmune(getClass())) {
 
             acted = true;
-            int damage = Random.NormalIntRange(1, 3 + Dungeon.scalingDepth() / 4);
+            if (nextHit == 0) {
+                nextHit = Random.NormalIntRange(1, 3 + Dungeon.scalingDepth() / 4);
+            }
+            int damage = nextHit;
+            nextHit = Random.NormalIntRange(1, 3 + Dungeon.scalingDepth() / 4);
             damage *= ElementBuff.apply(Element.PYRO, this , target, 1f);
             Buff.detach(target, Chill.class);
 

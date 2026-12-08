@@ -299,7 +299,7 @@ public class HolyTome extends Artifact {
             if (charge < chargeCap && !cursed && target.buff(MagicImmune.class) == null) {
                 if (Regeneration.regenOn()) {
                     float turnsToCharge = (35 + charge);
-                    turnsToCharge /= RingOfEnergy.artifactChargeMultiplier(target);
+                    turnsToCharge /= rechargeSpeedMultiplier(target);
                     float chargeToGain = (1f / turnsToCharge);
                     if (!isEquipped(Dungeon.hero)) {
                         chargeToGain *= 0.75f * Dungeon.hero.pointsInTalent(Talent.LIGHT_READING) / 3f;
