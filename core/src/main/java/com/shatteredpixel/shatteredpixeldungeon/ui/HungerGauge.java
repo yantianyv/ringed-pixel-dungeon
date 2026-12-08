@@ -43,7 +43,7 @@ public class HungerGauge extends Component {
 
 	//图集内两套外框与配套色条的位置（见 tools/sprite_lab/gen_status_gauge_frame.py）
 	private static final int FRAME_WIDE_Y = 128;
-	private static final int FRAME_NARROW_Y = 138;
+	private static final int FRAME_NARROW_Y = 146;
 	private static final int FRAME_WIDE_W = 44;
 	private static final int FRAME_NARROW_W = 26;
 	private static final int FRAME_WIDE_H = 9;
@@ -51,12 +51,12 @@ public class HungerGauge extends Component {
 
 	private static final int FILL_W = 42;
 	private static final int FILL_NARROW_W = 24;
-	private static final int FILL_WIDE_H = 6;
-	private static final int FILL_NARROW_H = 2;
-	private static final int OVF_WIDE_Y = 135;
-	private static final int OVF_NARROW_Y = 141;
-	private static final int EXCESS_WIDE_Y = 150;
-	private static final int EXCESS_NARROW_Y = 157;
+	private static final int FILL_WIDE_Y = 128;
+	private static final int FILL_NARROW_Y = 146;
+	private static final int EXCESS_WIDE_Y = 136;
+	private static final int EXCESS_NARROW_Y = 150;
+	private static final int OVF_WIDE_Y = 144;
+	private static final int OVF_NARROW_Y = 146;
 
 	private final NinePatch frame;
 	private final Image fill;
@@ -77,20 +77,21 @@ public class HungerGauge extends Component {
 		int frameW = large ? FRAME_WIDE_W : FRAME_NARROW_W;
 		int frameH = large ? FRAME_WIDE_H : FRAME_NARROW_H;
 		fillW = large ? FILL_W : FILL_NARROW_W;
-		int fillH = large ? FILL_WIDE_H : FILL_NARROW_H;
-		int fillY = large ? FRAME_WIDE_Y : FRAME_NARROW_Y;
+		//填充条与内区等高，铺满外框内部
+		int fillH = frameH - 2;
+		int fillY = large ? FILL_WIDE_Y : FILL_NARROW_Y;
 
 		frame = new NinePatch(asset, frameX, frameY, frameW, frameH, 1, 1, 1, 1);
 		frame.size(frameW, frameH);
 		add(frame);
 
-		fill = new Image(asset, 46, fillY, fillW, fillH);
+		fill = new Image(asset, large ? 46 : 28, fillY, fillW, fillH);
 		add(fill);
 
-		excessFill = new Image(asset, 0, large ? EXCESS_WIDE_Y : EXCESS_NARROW_Y, fillW, fillH);
+		excessFill = new Image(asset, large ? 46 : 28, large ? EXCESS_WIDE_Y : EXCESS_NARROW_Y, fillW, fillH);
 		add(excessFill);
 
-		overflow = new Image(asset, 46, large ? OVF_WIDE_Y : OVF_NARROW_Y, fillW, 1);
+		overflow = new Image(asset, large ? 46 : 54, large ? OVF_WIDE_Y : OVF_NARROW_Y, fillW, 1);
 		add(overflow);
 
 		width = frameW;
@@ -114,7 +115,7 @@ public class HungerGauge extends Component {
 		fill.y = excessFill.y = y + 1;
 
 		overflow.x = x + 1;
-		overflow.y = y + (height - 2);
+		overflow.y = y + 1;
 		PixelScene.align(overflow);
 	}
 

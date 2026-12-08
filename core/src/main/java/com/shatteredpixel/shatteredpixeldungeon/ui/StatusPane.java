@@ -225,9 +225,9 @@ public class StatusPane extends Component {
 
 		bg.x = x + heroPaneExtraWidth;
 		bg.y = y;
-		//右端额外让出饱腹计宽度，血条本身仍是原版 128 宽
-		if (large)  bg.size( 160 + HungerGauge.widthFor(true) + 10, bg.height );
-		else        bg.size(hpBarMaxWidth + 32 + HungerGauge.widthFor(false) + 8, bg.height );
+		//状态栏恢复原版宽度，只包住生命条；饱腹计另立门户
+		if (large)  bg.size( 160, bg.height ); //HP bars must be 128px wide atm
+		else        bg.size(hpBarMaxWidth+32, bg.height ); //default max right is 50px health bar + 32
 
 		avatar.x = bg.x - avatar.width / 2f + 15;
 		avatar.y = bg.y - avatar.height / 2f + 16;
@@ -246,7 +246,7 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = x + 30;
 			hp.y = shieldHP.y = Dot.y = y + 19;
 
-			hungerGauge.setPos(hp.x + hp.width + 5, hp.y);
+			hungerGauge.setPos(bg.x + bg.width + 1, hp.y);
 
 			hpText.x = hp.x + (128 - hpText.width())/2f;
 			hpText.y = hp.y + 1;
@@ -292,7 +292,7 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = hpleft;
 			hp.y = shieldHP.y = Dot.y = y + 2;
 
-			hungerGauge.setPos(hp.x + hp.width + 1, hp.y);
+			hungerGauge.setPos(bg.x + bg.width + 1, hp.y);
 
 			hpText.scale.set(PixelScene.align(0.5f));
 			hpText.x = hp.x + 1;
