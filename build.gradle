@@ -14,7 +14,9 @@ allprojects {
         appName = 'Ringed Pixel Dungeon'
         appPackageName = 'com.yantianyv.ringedpixeldungeon'
 
-        appVersionCode = 860
+        //must stay >= the upstream version this fork's content is synced to, or
+        //saved-game version stamps and the update-notice flow regress to the old fork's codes
+        appVersionCode = 932
         appVersionName = '0.1.7_spd4.0.3'
 
         appJavaCompatibility = JavaVersion.VERSION_11

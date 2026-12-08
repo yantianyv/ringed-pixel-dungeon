@@ -48,6 +48,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.PortableTerminal;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.ChangesScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
@@ -180,6 +181,11 @@ public final class DebugServer {
     private static String command(String line) throws Exception {
         String[] parts = line.split("\\s+");
         String cmd = parts[0].toLowerCase(Locale.ROOT);
+        if (cmd.equals("scene")) {
+            String s = Game.scene() == null ? "no scene" : Game.scene().getClass().getName();
+            if (Game.scene() instanceof ChangesScene) s += " tab=" + ChangesScene.changesSelected;
+            return s;
+        }
         Hero hero = Dungeon.hero;
         if (hero == null) return "no hero";
         switch (cmd) {

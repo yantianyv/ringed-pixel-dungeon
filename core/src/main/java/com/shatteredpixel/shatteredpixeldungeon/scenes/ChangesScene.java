@@ -35,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.StyledButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.ChangeInfo;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.Pixel_Dungeon_Changes;
+import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.Ringed_Changes;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.WndChanges;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.WndChangesTabbed;
 import com.shatteredpixel.shatteredpixeldungeon.ui.changelist.v0_1_X_Changes;
@@ -150,7 +151,8 @@ public class ChangesScene extends PixelScene {
 		
 		final ArrayList<ChangeInfo> changeInfos = new ArrayList<>();
 
-		if (Messages.lang() != Languages.ENGLISH){
+		//Ringed_Changes renders UpdateLogs.md, which is written for this fork first
+		if (Messages.lang() != Languages.ENGLISH && changesSelected != 9){
 			ChangeInfo langWarn = new ChangeInfo("", true, Messages.get(this, "lang_warn"));
 			langWarn.hardlight(CharSprite.WARNING);
 			changeInfos.add(langWarn);
@@ -188,6 +190,9 @@ public class ChangesScene extends PixelScene {
 				v0_2_X_Changes.addAllChanges(changeInfos);
 				v0_1_X_Changes.addAllChanges(changeInfos);
 				Pixel_Dungeon_Changes.addAllChanges(changeInfos);
+				break;
+			case 9:
+				Ringed_Changes.addAllChanges(changeInfos);
 				break;
 		}
 
@@ -245,13 +250,14 @@ public class ChangesScene extends PixelScene {
 
 		float left = list.left()-4f;
 
-		if (changesSelected <= 3){
+		if (changesSelected <= 3 || changesSelected == 9){
 
-			left = setupChangesSelectionButton(0, "v4.X", left, list.bottom(), 24);
-			left = setupChangesSelectionButton(1, "v3.X", left, list.bottom(), 24);
-			left = setupChangesSelectionButton(2, "v2.X", left, list.bottom(), 24);
-			left = setupChangesSelectionButton(3, "v1.X", left, list.bottom(), 24);
-			left = setupChangesSelectionButton(4, "PreRelease->", left, list.bottom(), 53);
+			left = setupChangesSelectionButton(0, "v4.X", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(1, "v3.X", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(2, "v2.X", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(3, "v1.X", left, list.bottom(), 22);
+			left = setupChangesSelectionButton(4, "PreRelease->", left, list.bottom(), 48);
+			left = setupChangesSelectionButton(9, "Ringed", left, list.bottom(), 28);
 
 		} else {
 
