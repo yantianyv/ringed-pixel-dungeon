@@ -140,6 +140,7 @@ import com.watabou.noosa.Image;
 import com.watabou.noosa.NoosaScript;
 import com.watabou.noosa.SkinnedBlock;
 import com.watabou.noosa.Visual;
+import com.watabou.noosa.Tilemap;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.particles.Emitter;
 import com.watabou.noosa.tweeners.Tweener;
@@ -184,6 +185,8 @@ public class GameScene extends PixelScene {
 
     private Group terrain;
     private Group customTiles;
+    //所有自定义图块层都要在 updateMap 时刷新，否则地形变化后它们不会重绘
+    private ArrayList<Tilemap> customTilemaps = new ArrayList<>();
     private Group levelVisuals;
     private Group levelWallVisuals;
     private Group customWalls;
@@ -950,11 +953,15 @@ public class GameScene extends PixelScene {
     }
 
     public void addCustomTile(CustomTilemap visual) {
-        customTiles.add(visual.create());
+        Tilemap t = visual.create();
+        customTiles.add(t);
+        customTilemaps.add(t);
     }
 
     public void addCustomWall(CustomTilemap visual) {
-        customWalls.add(visual.create());
+        Tilemap t = visual.create();
+        customWalls.add(t);
+        customTilemaps.add(t);
     }
 
     private void addHeapSprite(Heap heap) {
@@ -1325,6 +1332,9 @@ public class GameScene extends PixelScene {
         if (scene != null && !Dungeon.isCreatingLevel()) {
             scene.tiles.updateMap();
             scene.occlusion.updateMap();
+            for (Tilemap cust : scene.customTilemaps) {
+                cust.updateMap();
+            }
             scene.visualGrid.updateMap();
             scene.terrainFeatures.updateMap();
             scene.raisedTerrain.updateMap();
@@ -1337,6 +1347,9 @@ public class GameScene extends PixelScene {
         if (scene != null && !Dungeon.isCreatingLevel()) {
             scene.tiles.updateMapCell(cell);
             scene.occlusion.updateMapCell(cell);
+            for (Tilemap cust : scene.customTilemaps) {
+                cust.updateMapCell(cell);
+            }
             scene.visualGrid.updateMapCell(cell);
             scene.terrainFeatures.updateMapCell(cell);
             scene.raisedTerrain.updateMapCell(cell);

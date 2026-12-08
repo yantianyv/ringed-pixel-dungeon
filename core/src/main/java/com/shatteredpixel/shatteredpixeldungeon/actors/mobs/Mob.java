@@ -376,6 +376,8 @@ public abstract class Mob extends Char {
         } else {
             sprite.hideAlert();
             sprite.hideLost();
+            //否则怪物停止调查后，「调查中」角标会一直挂着
+            sprite.hideInvestigate();
         }
 
         if (paralysed > 0) {

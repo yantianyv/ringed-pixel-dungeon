@@ -30,6 +30,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.items.Generator;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.CorpseDust;
@@ -93,6 +94,16 @@ public enum Rankings {
             rec.version = "v" + m.group();
         } else {
             rec.version = "";
+        }
+
+        //死在金库里时，排名里应该记录英雄真正的家当，而不是金库的临时背包
+        EscapeCrystal crystal = Dungeon.hero.belongings.getItem(EscapeCrystal.class);
+        EscapeCrystal tempStore = new EscapeCrystal();
+        if (crystal != null) {
+            crystal.detachAll(Dungeon.hero.belongings.backpack);
+            tempStore.storeHeroBelongings(Dungeon.hero);
+            crystal.restoreHeroBelongings(Dungeon.hero, null);
+            tempStore.collect();
         }
 
         DateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT);
