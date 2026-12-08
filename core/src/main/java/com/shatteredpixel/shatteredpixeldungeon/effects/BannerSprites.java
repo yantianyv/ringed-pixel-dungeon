@@ -36,7 +36,7 @@ public class BannerSprites {
 	}
 
 	public static Image get( Type type ) {
-		Image icon = new Image( Assets.Interfaces.BANNERS );
+		Image icon = new Image( Assets.Interfaces.BANNERS_RINGED );
 		switch (type) {
 			case TITLE_PORT:
 				icon.frame( icon.texture.uvRect( 0, 0, 139, 100 ) );

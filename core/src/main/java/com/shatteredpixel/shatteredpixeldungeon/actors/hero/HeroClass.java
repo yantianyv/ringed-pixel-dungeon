@@ -415,7 +415,7 @@ public enum HeroClass {
             case HUNTRESS:
                 return Assets.Sprites.HUNTRESS;
             case DUELIST:
-                return Assets.Sprites.DUELIST;
+                return Assets.Sprites.DUELIST_RINGED;
             case CLERIC:
                 return Assets.Sprites.CLERIC;
             case HACKER:

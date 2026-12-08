@@ -81,7 +81,7 @@ public class HungerGauge extends Component {
 
 		this.readoutBeside = readoutBeside;
 
-		String asset = Assets.Interfaces.STATUS;
+		String asset = Assets.Interfaces.STATUS_RINGED;
 
 		frame = new NinePatch(asset, 0, FRAME_Y, FRAME_W, FRAME_H, 1, 1, 1, 1);
 		frame.size(FRAME_W, FRAME_H);

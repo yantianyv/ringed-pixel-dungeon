@@ -94,7 +94,7 @@ public class StatusPane extends Component {
 	public StatusPane( boolean large ){
 		super();
 
-		String asset = Assets.Interfaces.STATUS;
+		String asset = Assets.Interfaces.STATUS_RINGED;
 
 		this.large = large;
 
