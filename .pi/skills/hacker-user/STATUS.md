@@ -127,3 +127,24 @@
 - 大肥鱼见 Tengu/DM300/Yog 台词：spawn+notice 冒烟无崩溃，台词键在 `messages/ringed/`（15×2 全在），接线与幽妹 sayBoss 同点，Goo/矮人王此前已实机验证
 - 调试接口新增命令：`trans`（列转场格）、`imp given|complete`（反射设任务态）、`give <类名> [数量]`（反射造物品）、`use <类名>`（执行物品默认动作）、`interact <id>`、`enter <cell>`（触发转场弹窗）、`dooropen <id>`（复刻令牌门 onSelect）、`vaultenter`（复刻入口弹窗 onSelect：存装备→布甲→水晶→真转场）、`leavevault`（反射调 leaveVault 回城）、`rooms`（列最终房 rect/entryDoor/lockedDoor/连通门）；`pos` 命令补 `occupyCell` 让金库步进逻辑随传送触发
 - MuMu 输入坑：游戏内 `adb input tap` 对部分弹窗不生效（标题界面正常），原因未明；涉及弹窗确认的流程一律走上述复刻命令，勿浪费时间像素猜按钮
+
+## 2026-12-08 贴图适配专项（8257efaa4）
+
+**结论：所有共享图集必须与上游 v4.0.3 像素级一致；Ringed 自有图标一律独立图集 + 1000+ 索引。** 合并期间出现过三类错位：
+
+1. **图集与坐标混用**（角标错乱的根因）：`icons.png` 保留了旧 Ringed 图集内容，而 `Icons.java` 用了上游坐标。旧图集里 `(16,80)` 是睡眠 Z、`(7,88)` 是隐身标，上游坐标正好相反 → 睡眠显示成隐身、感叹号显示成睡眠且偏移 1px。已把 icons/buffs/large_buffs/item_icons 四张共享图集还原上游
+2. **索引撞号**：`BuffIndicator.CHEAT = 84` 与上游 `SEAL_SHIELD = 84` 重号 → 封印护盾显示成作弊图标。Ringed 四个 buff 图标改为 `1000..1003`，落在 `buffs_ringed.png` / `large_buffs_ringed.png`
+3. **资源被合并丢弃**：`sprites/red_sentry.png` 丢失，而 `SentryRoom`（常驻特殊房间池）的自定义哨兵贴图类读它 → 贴图构造失败、`Reflection.newInstance` 返回 null → `GameScene.addMobSprite` NPE，进层随机崩溃。已改为复用上游 `SentrySprite.Red`（走 `sentry.png`），删掉重复实现与资源
+
+新增/改动图集：
+- `interfaces/icons_ringed.png`（32×16）：INVI_ALERT `(0,0,8,8)`、RING_STRING `(8,0,10,10)`；`Icons.ringed()` 取独立贴图
+- `interfaces/buffs_ringed.png`（28×7）/ `large_buffs_ringed.png`（64×16）：HACKED、OVERCLOCK、CHEAT、GNOSIS_EYE 依次占槽 0..3
+- `BuffIcon.refresh` 按 `>=1000` 分流到 ringed 图集（槽位 = 索引 − 1000）
+
+自查脚本口径（可复用）：
+- 图集与上游一致性：逐文件比对 `v4.0.3` 与工作区像素
+- 丢帧检查：按 16×16 统计 alpha，找「上游有内容、我方为空」
+- 缺失资源：解析 `Assets.java` 常量 → 校验磁盘文件存在；再反查代码引用但未定义的常量
+- 索引一致性：解析 `Icons`/`BuffIndicator`/`ItemSpriteSheet.Icons` 常量求值后比对上游
+
+已知仍在共享图集里的 Ringed 美术（无坐标冲突，纯美术替换/空白区追加）：`avatars.png`（第 7 个骇客头像，上游空位）、`banners.png`、`menu_button.png`、`amulet/duelist/yog/slime/succubus/shopkeeper/crystal_spire.png`。如需彻底独立，需逐类改成 `*_ringed.png` 并在对应 Sprite 里切贴图
