@@ -29,6 +29,10 @@ public class WallOcclusionTilemap extends DungeonTilemap {
 
 	public static final int SIZE = 16;
 
+	//图集帧数：越界的组合索引会取到 null 帧，改用 CLEARED 兜底
+	public static final int FRAMES = 64;
+	public static int clampedCells = 0;
+
 	//direct values
 	private static final int CLEARED        = 0;
 	private static final int EMPTY          = 0;
@@ -51,7 +55,8 @@ public class WallOcclusionTilemap extends DungeonTilemap {
 		map( Dungeon.level.map, Dungeon.level.width());
 	}
 
-	protected int getTileVisual( int pos, int tile, boolean flat ){
+	@Override
+	public int getTileVisual( int pos, int tile, boolean flat ){
 		if (!Dungeon.level.insideMap(pos) || !Dungeon.level.discoverable[pos]){
 			return CLEARED;
 		}
@@ -120,6 +125,10 @@ public class WallOcclusionTilemap extends DungeonTilemap {
 
 		} else {
 			curr = EMPTY;
+		}
+		if (curr >= FRAMES) {
+			clampedCells++;
+			return CLEARED;
 		}
 		return curr;
 	}

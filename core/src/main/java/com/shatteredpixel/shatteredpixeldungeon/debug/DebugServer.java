@@ -299,6 +299,15 @@ public final class DebugServer {
                 mob.notice();
                 return "noticed=" + mob.id();
             }
+            case "occ": {
+                com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.setOcclusionVisible(!(parts.length > 1 && "0".equals(parts[1])));
+                return "occlusion 图层 " + (com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.isOcclusionVisible() ? "on" : "off");
+            }
+            case "occscan": {
+                com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap.clampedCells = 0;
+                com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.updateMap();
+                return "occ 无阴影格(越界兜底)=" + com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap.clampedCells;
+            }
             case "rooms": {
                 StringBuilder sb = new StringBuilder();
                 sb.append("width=").append(Dungeon.level.width()).append('\n');
