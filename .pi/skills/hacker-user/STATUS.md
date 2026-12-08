@@ -365,3 +365,27 @@
 | `Healing` 血瓶限流 | 记录施放时血瓶等级（存档 `VIAL_LEVEL`） | 每次按当前血瓶等级 | 边角差异，Ringed 重写过，暂不动 |
 | `WndRanking` 长译文自动缩字号 | 有 | 无 | 仅超长译文排版 |
 | `SpiritBow.split()` | 有覆写 | 无 | 无调用点 |
+
+## 2026-12-08 文案体检（83f657536）
+
+### 吞行 bug（13 条）
+
+`.properties` 里有 13 条中文条目把下一条的 key 混进了自己的值里，效果是那条 key 整个消失、游戏里显示原始 key 名：
+
+- `actors_zh`：`heroclass.mage_desc`、`herosubclass.monk_desc`、`talent.provoked_anger.desc`
+- `items_zh`：十字弩/拳套/手套/大盾/长剑/圆盾/长矛的 `ability_desc`、`missileweapon.uses_left`、`liquidmetal.desc`
+- `misc_zh`：`catalog_one_equipment.title`
+
+**自查口径**：扫描所有 `*.properties`，若某个值里匹配到 `[A-Za-z][\w.$]*\.[\w$.]+=`，说明下一行被吞了。全部拆行后复查为 0。
+
+### 天赋数值与说明不一致
+
+| 天赋 | 问题 | 处理 |
+|---|---|---|
+| 百步穿杨 POINT_BLANK | 代码 `0.5+0.2p`（-30/-10/+10%），中英文案都写 -25/正常/+25% | 改回 `0.25f`，与上游一致 |
+| 钢铁胃口 IRON_STOMACH | 中文+代码 66%/99%，英文写 75%/100% | 英文对齐 |
+| 丰盛一餐 HEARTY_MEAL | Ringed 改成「1+1% 已损生命」，英文还是上游「4 点固定」 | 英文对齐 |
+| 受衅怒火 PROVOKED_ANGER | Ringed 改成「反击 1 点+流血」，英文还是上游「破盾后 +3 伤害」 | 英文对齐 |
+| 液体敏捷 LIQUID_AGILITY | 代码 `evasion *= 3f`，中文写 4 倍 | 中文改 3 倍 |
+
+**自查口径**：抽取天赋中文/英文 desc 里的数字集合比对；差异多半是格式（`1.15` vs `15%`、`two` vs `2`），要人工看一遍语义。另外 62 个天赋的两条文案键（title/desc）全齐（Ringed 独有天赋在 `messages/ringed/` 桶里）。
