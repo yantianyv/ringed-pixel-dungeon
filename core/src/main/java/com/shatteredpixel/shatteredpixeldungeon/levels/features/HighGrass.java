@@ -46,6 +46,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.trinkets.PetrifiedSeed;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.levels.MiningLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.Random;
 
@@ -144,6 +145,11 @@ public class HighGrass {
 
                 // absolute max drop rate is ~1/6.5 with footwear of nature, ~1/18 without
                 lootChance *= PetrifiedSeed.grassLootMultiplier();
+
+                //vault level spawns significantly fewer seeds from grass
+                if (Dungeon.level instanceof VaultLevel) {
+                    lootChance /= 3;
+                }
 
                 if (Random.Float() < lootChance) {
                     if (Random.Float() < PetrifiedSeed.stoneInsteadOfSeedChance()) {

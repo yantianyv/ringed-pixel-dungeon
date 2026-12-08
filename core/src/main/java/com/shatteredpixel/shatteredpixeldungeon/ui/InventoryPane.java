@@ -406,6 +406,10 @@ public class InventoryPane extends Component {
         layout();
     }
 
+    public WndBag.ItemSelector getSelector() {
+        return selector;
+    }
+
     public void setSelector(WndBag.ItemSelector selector) {
         this.selector = selector;
         if (selector.preferredBag() == Belongings.Backpack.class) {

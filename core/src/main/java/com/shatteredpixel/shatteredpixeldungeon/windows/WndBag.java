@@ -144,6 +144,10 @@ public class WndBag extends WndTabbed {
         layoutTabs();
     }
 
+    public ItemSelector getSelector() {
+        return selector;
+    }
+
     public static WndBag lastBag(ItemSelector selector) {
 
         if (lastBag != null && Dungeon.hero.belongings.backpack.contains(lastBag)) {
