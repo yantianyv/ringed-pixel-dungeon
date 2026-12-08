@@ -233,8 +233,9 @@ public class VaultFinalRoom extends SpecialRoom {
 
 		Random.shuffle(treasureSpots);
 
+		//基座位有限，多余的奖励直接落在雕像旁，兼容旧档多出的奖励项
 		for (Item i : Imp.Quest.rewardOptions){
-			level.drop(i, treasureSpots.remove(0));
+			level.drop(i, treasureSpots.isEmpty() ? level.pointToCell(treasure.center()) : treasureSpots.remove(0));
 		}
 		Imp.Quest.rewardOptions.clear();
 

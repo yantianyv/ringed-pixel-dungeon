@@ -43,8 +43,13 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.quest.vault.VaultBossElemental;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.PortableTerminal;
+import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PathFinder;
 
@@ -260,6 +265,8 @@ public final class DebugServer {
             case "pos": {
                 hero.pos = Integer.parseInt(parts[1]);
                 Dungeon.observe();
+                //补上移动结算，让金库 processHeroStep 等步进逻辑随传送触发
+                Dungeon.level.occupyCell(hero);
                 return "hero pos=" + hero.pos;
             }
             case "wait": {
@@ -292,9 +299,166 @@ public final class DebugServer {
                 mob.notice();
                 return "noticed=" + mob.id();
             }
+            case "rooms": {
+                StringBuilder sb = new StringBuilder();
+                sb.append("width=").append(Dungeon.level.width()).append('\n');
+                if (Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel) {
+                    for (com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room r : ((com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel) Dungeon.level).rooms()) {
+                        if (r instanceof com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.vault.VaultFinalRoom) {
+                            com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.vault.VaultFinalRoom fr =
+                                    (com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.vault.VaultFinalRoom) r;
+                            sb.append("FINAL rect=").append(r.left).append(',').append(r.top).append('-').append(r.right).append(',').append(r.bottom).append('\n');
+                            if (fr.entryDoor != null) {
+                                sb.append("entryDoor=").append(fr.entryDoor.x).append(',').append(fr.entryDoor.y)
+                                        .append(" cell=").append(fr.entryDoor.x + fr.entryDoor.y * Dungeon.level.width()).append('\n');
+                            }
+                            if (fr.lockedDoor != null) {
+                                sb.append("lockedDoor=").append(fr.lockedDoor.x).append(',').append(fr.lockedDoor.y)
+                                        .append(" cell=").append(fr.lockedDoor.x + fr.lockedDoor.y * Dungeon.level.width()).append('\n');
+                            }
+                            for (com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room n : r.connected.keySet()) {
+                                com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room.Door d = r.connected.get(n);
+                                sb.append("conn ").append(n.getClass().getSimpleName()).append(" door=").append(d.x).append(',').append(d.y)
+                                        .append(" cell=").append(d.x + d.y * Dungeon.level.width()).append('\n');
+                            }
+                        }
+                    }
+                }
+                if (!sb.toString().contains("FINAL")) sb.append("no final room");
+                return sb.toString();
+            }
+            case "trans": {
+                StringBuilder sb = new StringBuilder();
+                for (LevelTransition t : Dungeon.level.transitions) {
+                    sb.append(t.type).append(" cell=").append(t.cell())
+                            .append(" ->depth=").append(t.destDepth)
+                            .append(" branch=").append(t.destBranch).append('\n');
+                }
+                return sb.toString();
+            }
+            case "imp": {
+                Class<?> quest = Class.forName("com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp$Quest");
+                String sub = parts.length > 1 ? parts[1].toLowerCase(Locale.ROOT) : "given";
+                switch (sub) {
+                    case "given":
+                        setStatic(quest, "given", true);
+                        setStatic(quest, "completed", false);
+                        setStatic(quest, "oldQuest", false);
+                        return "imp quest given";
+                    case "complete":
+                        setStatic(quest, "completed", true);
+                        return "imp quest completed";
+                    default:
+                        return "usage: imp given|complete";
+                }
+            }
+            case "give": {
+                Item item = newItem(parts[1]);
+                int qty = parts.length > 2 ? Integer.parseInt(parts[2]) : 1;
+                if (qty > 1) item.quantity(qty);
+                if (!item.collect(hero.belongings.backpack)) return "collect failed";
+                return "gave " + item.name() + " x" + item.quantity();
+            }
+            case "use": {
+                Item proto = newItem(parts[1]);
+                Item item = hero.belongings.getItem(proto.getClass());
+                if (item == null) return "not in inventory";
+                item.execute(hero, item.defaultAction());
+                return "used " + parts[1];
+            }
+            case "vaultenter": {
+                //与 CityLevel 进入金库弹窗确认后的代码路径一致
+                LevelTransition t = Dungeon.level.getTransition(LevelTransition.Type.BRANCH_EXIT);
+                if (t == null) return "no BRANCH_EXIT transition";
+                hero.live();
+                hero.HP = hero.HT;
+                Item crystal = hero.belongings.getItem(Class.forName("com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal").asSubclass(Item.class));
+                if (crystal == null) {
+                    crystal = (Item) Class.forName("com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal").getDeclaredConstructor().newInstance();
+                } else {
+                    crystal.detachAll(hero.belongings.backpack);
+                }
+                java.lang.reflect.Field f = crystal.getClass().getField("storedItems");
+                if (f.get(crystal) == null) {
+                    crystal.getClass().getMethod("storeHeroBelongings", Hero.class).invoke(crystal, Dungeon.hero);
+                }
+                crystal.collect();
+                hero.belongings.armor = (com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor) Class.forName("com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor").getDeclaredConstructor().newInstance();
+                hero.belongings.armor.identify();
+                hero.updateHT(false);
+                //跳过 CityLevel 的确认弹窗，直接走 Level.activateTransition 的转场
+                Dungeon.level.beforeTransition();
+                InterlevelScene.curTransition = t;
+                InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
+                Game.switchScene(InterlevelScene.class);
+                return "vault entering";
+            }
+            case "dooropen": {
+                //与 VaultTokenDoor 打开确认后的代码路径一致
+                Char door = mob(Integer.parseInt(parts[1]));
+                if (!(door instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.VaultTokenDoor)) {
+                    return "not a token door";
+                }
+                com.shatteredpixel.shatteredpixeldungeon.items.quest.DwarfToken tokens =
+                        hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.quest.DwarfToken.class);
+                if (tokens == null) return "no tokens";
+                door.sprite.operate(door.pos);
+                GLog.p("token door unlocked (debug)");
+                door.destroy();
+                com.shatteredpixel.shatteredpixeldungeon.levels.Level.set(door.pos, Terrain.DOOR);
+                GameScene.updateMap(door.pos);
+                com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping.discover(door.pos);
+                door.sprite.killAndErase();
+                tokens.detachAll(hero.belongings.backpack);
+                return "door open, tokens left=" + (hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.quest.DwarfToken.class) == null ? 0 : hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.quest.DwarfToken.class).quantity());
+            }
+            case "leavevault": {
+                //与 EscapeCrystal 离场确认后的代码路径一致（保留物为空，分数走满档）
+                Item crystal = null;
+                for (Item i : hero.belongings.backpack.items) {
+                    if (i.getClass().getSimpleName().equals("EscapeCrystal")) { crystal = i; break; }
+                }
+                if (crystal == null) return "no escape crystal";
+                java.lang.reflect.Method m = crystal.getClass().getDeclaredMethod("leaveVault", Item.class, int.class);
+                m.setAccessible(true);
+                m.invoke(crystal, (Object) null, 2000);
+                return "leaving vault";
+            }
+            case "enter": {
+                LevelTransition t = Dungeon.level.getTransition(Integer.parseInt(parts[1]));
+                if (t == null) return "no transition at cell";
+                Dungeon.level.activateTransition(hero, t);
+                return "entering " + t.type + " -> " + t.destDepth + ":" + t.destBranch;
+            }
+            case "interact": {
+                Char ch = mob(Integer.parseInt(parts[1]));
+                if (ch instanceof Mob) ((Mob) ch).interact(hero);
+                return "interact " + ch.id();
+            }
             default:
                 return "unknown command: " + cmd;
         }
+    }
+
+    private static void setStatic(Class<?> owner, String field, boolean value) throws Exception {
+        Field f = owner.getDeclaredField(field);
+        f.setAccessible(true);
+        f.setBoolean(null, value);
+    }
+
+    private static Item newItem(String name) throws Exception {
+        String[] prefixes = {"", "quest.", "keys.", "scrolls.", "potions.", "rings.",
+                "artifacts.", "weapon.", "weapon.melee.", "weapon.missiles.",
+                "armor.", "armor.glyphs.", "food.", "wands.", "stones.", "spells.",
+                "trinkets.", "jewels.", "bags."};
+        for (String p : prefixes) {
+            try {
+                return (Item) Class.forName("com.shatteredpixel.shatteredpixeldungeon.items." + p + name)
+                        .getDeclaredConstructor().newInstance();
+            } catch (ClassNotFoundException ignored) {
+            }
+        }
+        throw new IllegalArgumentException("unknown item: " + name);
     }
 
     private static Mob spawnMob(String name) {

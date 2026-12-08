@@ -328,15 +328,7 @@ public class Imp extends NPC {
 				}
 				rewardOptions.add(artif);
 
-				Item ring;
-				do {
-					ring = Generator.random(Generator.Category.RING);
-				} while (ring.getClass() == artif.getClass()); //rare cases of the same kind of ring twice
-				//we delay the ID on rings until the boss is defeated
-				ring.level(Random.IntRange(2, 4));
-				rewardOptions.add(ring);
-
-				//Ringed：尤格之戒作为固定选项之一
+				//Ringed：尤格之戒顶替普通随机戒指位，保持奖励总数与基座数一致
 				Item yogRing = new YogRing();
 				yogRing.level(-3);
 				rewardOptions.add(yogRing);

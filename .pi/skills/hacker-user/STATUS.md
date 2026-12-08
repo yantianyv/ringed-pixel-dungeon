@@ -119,3 +119,11 @@
 - 有意保留的 Ringed 差异（不跟随上游）：`RingOfKungfu.armedDamageBonus(this)` 不加上游武器档位缩放、`RingOfDefender` 替代 `RingOfTenacity`、`WallBlockingTilemap` 旧遮挡（上游 v4 的 `WallOcclusionTilemap` 视觉机制未移植，如需跟随需整块替换并做视觉验收）、`INSET_LRG` 刘海 inset 未接
 - ADB 还原踩坑：设备 toybox tar 解包失败，须本地解包后逐文件 `run-as <pkg> sh -c 'cat /data/local/tmp/x > files/...'`（重定向必须落在 sh -c 里面，否则被外层 shell 在 / 下执行）；还原后必须 md5 逐文件比对，`mkdir 失败 && cat` 短路会造成假还原
 - 实机回归通过：洞穴场景骇入/攻击/召唤/存读档、金库转场与冷启动读档、金库怪移动、OBJECT 攻击、低血警告触发，全程无 FATAL
+
+## 2026-12-08 金库完整任务链通关 + BOSS 台词收尾
+
+- **修复金库必崩 bug**：Ringed 把尤格之戒加进金库奖励池成第 7 件，而上游 `VaultFinalRoom` 基座只有 6 位（7 坐标中 1 个给小鬼雕像），第 7 件落位 `treasureSpots.remove(0)` 越界，真实入口进金库必崩。修法：尤格之戒顶替普通随机戒指位（总数保持 6），paint 端加 `treasureSpots.isEmpty()` 防护兼容已存 7 件的旧档
+- **金库全链路实机通过**：小鬼任务给予 → 进入弹窗（装备存入逃亡水晶、布甲、满血）→ 令牌门（10 令牌消耗、Terrain.DOOR）→ 最终房 processHeroStep 触发 BOSS（862HP 元素）→ 击杀 → unseal 双门开锁 → 离场回城（装备归还、HT 1677、Imp.Quest.complete）→ 金库内存档冷启动读档无崩溃
+- 大肥鱼见 Tengu/DM300/Yog 台词：spawn+notice 冒烟无崩溃，台词键在 `messages/ringed/`（15×2 全在），接线与幽妹 sayBoss 同点，Goo/矮人王此前已实机验证
+- 调试接口新增命令：`trans`（列转场格）、`imp given|complete`（反射设任务态）、`give <类名> [数量]`（反射造物品）、`use <类名>`（执行物品默认动作）、`interact <id>`、`enter <cell>`（触发转场弹窗）、`dooropen <id>`（复刻令牌门 onSelect）、`vaultenter`（复刻入口弹窗 onSelect：存装备→布甲→水晶→真转场）、`leavevault`（反射调 leaveVault 回城）、`rooms`（列最终房 rect/entryDoor/lockedDoor/连通门）；`pos` 命令补 `occupyCell` 让金库步进逻辑随传送触发
+- MuMu 输入坑：游戏内 `adb input tap` 对部分弹窗不生效（标题界面正常），原因未明；涉及弹窗确认的流程一律走上述复刻命令，勿浪费时间像素猜按钮
