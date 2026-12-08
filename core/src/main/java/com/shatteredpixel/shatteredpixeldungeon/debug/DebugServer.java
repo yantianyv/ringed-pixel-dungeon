@@ -249,6 +249,14 @@ public final class DebugServer {
                 hero.HP = Integer.parseInt(parts[1]);
                 return "hero hp=" + hero.HP + " ht=" + hero.HT;
             }
+            case "satiety": {
+                com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger hunger =
+                        hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger.class);
+                if (hunger == null) return "no hunger buff";
+                hunger.setHunger(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger.STARVING
+                        - Float.parseFloat(parts[1]));
+                return "satiety=" + hunger.full();
+            }
             case "pos": {
                 hero.pos = Integer.parseInt(parts[1]);
                 Dungeon.observe();

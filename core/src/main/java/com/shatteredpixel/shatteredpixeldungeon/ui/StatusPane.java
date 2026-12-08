@@ -26,7 +26,6 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
-import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CircleArc;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -80,13 +79,8 @@ public class StatusPane extends Component {
 
 	private boolean large;
 
-	private static final int HUNGER_W_SMALL = 25;
-	private static final int HUNGER_W_LARGE = 60;
-
-	private Image hungerBG;
-	private Image hunger;
-	private Image excessHunger;
-	private BitmapText hungerText;
+	private HungerGauge hungerGauge;
+	private static final int HP_W_LARGE = 128 - HungerGauge.widthFor(true) - 6;
 
 	//potentially extends the hero portrait space to avoid some cutouts
 	public static float heroPaneExtraWidth = 0;
@@ -157,24 +151,7 @@ public class StatusPane extends Component {
 		compass = new Compass( Statistics.amuletObtained ? Dungeon.level.entrance() : Dungeon.level.exit() );
 		add( compass );
 
-		if (large) {
-			hunger = new Image(asset, 0, 112, HUNGER_W_LARGE, 9);
-			excessHunger = new Image(asset, 0, 112, HUNGER_W_LARGE, 9);
-		} else {
-			hunger = new Image(asset, 0, 44, HUNGER_W_SMALL, 4);
-			excessHunger = new Image(asset, 0, 44, HUNGER_W_SMALL, 4);
-		}
-		hungerBG = new Image(hunger);
-		hungerBG.tint(0x000000, 0.55f);
-		add(hungerBG);
-		hunger.tint(0xE4A24A, 0.85f);
-		excessHunger.tint(0x8FD14F, 0.85f);
-		add(hunger);
-		add(excessHunger);
-		hungerText = new BitmapText(PixelScene.pixelFont);
-		hungerText.hardlight(0xFFFFFF);
-		hungerText.alpha(0.85f);
-		add(hungerText);
+		add(hungerGauge = new HungerGauge(large));
 
 		if (large)  shieldHP = new Image(asset, 0, 112, 128, 9);
 		else        shieldHP = new Image(asset, 0, 44, 50, 4);
@@ -249,8 +226,8 @@ public class StatusPane extends Component {
 
 		bg.x = x + heroPaneExtraWidth;
 		bg.y = y;
-		if (large)  bg.size( 160 + HUNGER_W_LARGE + 4, bg.height );
-		else        bg.size(hpBarMaxWidth+32+HUNGER_W_SMALL+6, bg.height );
+		if (large)  bg.size( 160, bg.height );
+		else        bg.size(hpBarMaxWidth + 32 + HungerGauge.widthFor(false) + 6, bg.height );
 
 		avatar.x = bg.x - avatar.width / 2f + 15;
 		avatar.y = bg.y - avatar.height / 2f + 16;
@@ -266,19 +243,15 @@ public class StatusPane extends Component {
 			exp.x = x + 30;
 			exp.y = y + 30;
 
+			hp.frame(0, 103, HP_W_LARGE, 9);
+			shieldHP.frame(0, 112, HP_W_LARGE, 9);
+			Dot.frame(0, 103, HP_W_LARGE, 9);
 			hp.x = shieldHP.x = Dot.x = x + 30;
 			hp.y = shieldHP.y = Dot.y = y + 19;
 
-			hungerBG.x = hp.x + hp.width + 2;
-			hungerBG.y = hp.y;
-			hunger.x = excessHunger.x = hungerBG.x + 1;
-			hunger.y = excessHunger.y = hungerBG.y + 1;
+			hungerGauge.setPos(hp.x + hp.width + 4, hp.y);
 
-			hungerText.x = hunger.x + (hunger.width - hungerText.width())/2f;
-			hungerText.y = hunger.y + 1;
-			PixelScene.align(hungerText);
-
-			hpText.x = hp.x + (128 - hpText.width())/2f;
+			hpText.x = hp.x + (hp.width - hpText.width())/2f;
 			hpText.y = hp.y + 1;
 			PixelScene.align(hpText);
 
@@ -322,16 +295,7 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = hpleft;
 			hp.y = shieldHP.y = Dot.y = y + 2;
 
-			hungerBG.x = hp.x + hp.width + 2;
-			hungerBG.y = hp.y;
-			hunger.x = excessHunger.x = hungerBG.x + 1;
-			hunger.y = excessHunger.y = hungerBG.y + 1;
-
-			hungerText.scale.set(PixelScene.align(0.5f));
-			hungerText.x = hunger.x + (hunger.width - hungerText.width())/2f;
-			hungerText.y = hunger.y + (hunger.height - (hungerText.baseLine() + hungerText.scale.y)) / 2f;
-			hungerText.y -= 0.001f;
-			PixelScene.align(hungerText);
+			hungerGauge.setPos(hp.x + hp.width + 3, hp.y);
 
 			hpText.scale.set(PixelScene.align(0.5f));
 			hpText.x = hp.x + 1;
@@ -405,32 +369,6 @@ public class StatusPane extends Component {
 		shieldHP.scale.x = healthPercent + shieldPercent;
 		Dot.scale.x = Math.min(DOTPercent, shieldHP.scale.x);
 		Dot.x = shieldHP.x + shieldHP.width() - Dot.width();
-
-		if (Dungeon.hero.buff(Hunger.class) != null) {
-			float hungerVal = Dungeon.hero.buff(Hunger.class).full();
-			float maxHunger = Hunger.STARVING;
-			if (hungerVal <= maxHunger) {
-				hunger.visible = true;
-				hunger.scale.x = Math.max(0.02f, hungerVal / maxHunger);
-				excessHunger.visible = false;
-			} else {
-				hunger.scale.x = 1;
-				excessHunger.visible = true;
-				float excess = (float) (Math.log(1 + (hungerVal - maxHunger)) / Math.log(1000) / 10);
-				excessHunger.scale.x = Math.max(0.02f, Math.min(1, excess));
-			}
-			String hungerStr = String.valueOf((int) hungerVal);
-			hungerText.text(hungerStr.length() > 7 ? String.format("%.2e", hungerVal) : hungerStr);
-			hungerText.measure();
-			hungerText.x = hunger.x + (hunger.width - hungerText.width()) / 2f;
-			hungerText.y = hunger.y + (hunger.height - (hungerText.baseLine() + hungerText.scale.y)) / 2f;
-			hungerText.y -= 0.001f;
-			PixelScene.align(hungerText);
-		} else {
-			hunger.visible = false;
-			excessHunger.visible = false;
-			hungerText.text("");
-		}
 
 		if (oldHP != health || oldShield != shield || oldMax != max){
 			if (shield <= 0) {
