@@ -199,3 +199,35 @@
 - `occscan`：全图重算一遍，返回越界兜底格数
 
 阴影带来的可见变化很轻（墙根一条渐深、门口一条渐变），差异像素集中在墙基一行的水平带上，属正常；不影响视野、记忆地图与怪物可见性。
+
+## 2026-12-08 第二轮漏吃排查（e1086d795）
+
+### 角标错位的真正根因（一半）
+上一轮只修了图集坐标，锚点算法也是错的。`EmoIcon` 被改写成：
+- 用 `origin` + 构造时算一次的 `x/y`，缩放动画（1~1.3 倍）绕 origin 展开、位置不重算
+- 没有 `PixelScene.align(camera, ...)`，坐标是亚像素
+
+结果角标会离开头顶并糊成半像素。已改用上游写法：每帧 `centerPoint()` 重算 + 像素对齐，各子类给锚点。Ringed 的 `inviAlert`（`Mob.notice()` 与 `DangerIndicator` 都会调用，附近有隐形敌人时挂英雄头顶）保留，锚点用 Sleep 那套（居中偏上）。
+
+### 投掷武器缺整块 v4 逻辑
+- 结晶附魔：`enchant()` 里标投掷专用 + 触发自动修复，`durabilityPerUse` 上限 30 次且用量减半；共享附魔天赋触发时结晶必须以弓为 owner
+- 所有投掷物都钉在金库 BOSS 元素身上
+- `UpgradedSetTracker.appliedEnchants`：记录最近一次附魔，拾取时清掉不符的（防刷），并写进存档（旧档 `bundle.contains` 迁移）
+
+### 数值与文案不一致
+- 矢石保养：文案 +50%/+75%，代码是 +33%/+50% → 按文案修
+- 火焰法杖 2 充能伤害：补 `heroDamageIntRange` 与 v4 成长系数
+- 矮人王被牧师法术打死：补 `ClericSpell` 分支，不再错误保住徽章资格
+- 诅咒法杖变形术：被装备的物品先卸下，避免复制
+
+### 本轮确认无需动的（Ringed 有意为之）
+- `Holiday` 用 `CRAZY_4` 顶替上游 `PRIDE`，Pasty 四个 switch 都已同步
+- `GnollGuard` 战利品改投石、`RingOfMagicshooting` 耐久加成两边都注释掉
+- 戒指注册表整套替换、`遗忘碎片`→`饥饿碎片`
+- `terrain`/`EmoIcon` 等文件行数少于上游多为布局与格式差异，非漏功能
+
+### 已核对为干净的项
+- 消息 key：上游独有的只剩被移除戒指的 25 条 + 一条我方已注释掉的 patreon 提示
+- `Class<?>[]` 注册表：除戒指与遗忘碎片外无差异
+- `public static final` 常量：除戒指图标与 `MissileWeapon` 存档键（已补）外无差异
+- 无人引用的类 14 个：除 `WallOcclusionTilemap`（已接线）外上游同样未引用
