@@ -228,7 +228,7 @@ abstract public class MissileWeapon extends Weapon {
     protected float adjacentAccFactor(Char owner, Char target) {
         if (Dungeon.level.adjacent(owner.pos, target.pos)) {
             if (owner instanceof Hero) {
-                return (0.5f + 0.2f * ((Hero) owner).pointsInTalent(Talent.POINT_BLANK));
+                return (0.5f + 0.25f * ((Hero) owner).pointsInTalent(Talent.POINT_BLANK));
             } else {
                 return 0.5f;
             }

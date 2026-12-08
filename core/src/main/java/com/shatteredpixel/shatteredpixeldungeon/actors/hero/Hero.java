@@ -585,7 +585,7 @@ public class Hero extends Char {
                 accuracy *= 1f + pointsInTalent(Talent.PROJECTILE_MOMENTUM) / 2f;
             }
             if (Dungeon.level.adjacent(pos, target.pos)) {
-                accuracy *= (0.5f + 0.2f * pointsInTalent(Talent.POINT_BLANK));
+                accuracy *= (0.5f + 0.25f * pointsInTalent(Talent.POINT_BLANK));
             } else {
                 accuracy *= 1.5f;
             }
