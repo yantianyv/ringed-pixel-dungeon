@@ -26,7 +26,7 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 public class ShardOfHunger extends Trinket {
 
     {
-        image = ItemSpriteSheet.OBLIVION_SHARD;
+        image = ItemSpriteSheet.SHARD_OF_HUNGER;
     }
 
     @Override
