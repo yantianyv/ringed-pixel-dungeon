@@ -455,3 +455,32 @@
 
 **口径**：新增「仅调试构建」的行为判断一律用 `DeviceCompat.isDebug()`，不要自己再判版本号。
 `Updates.supportsUpdates()` 仍只认 INDEV（调试包不弹更新提示，这是要的，别顺手改）。
+
+## 2026-12-09 版本号与 Ringed 日志入口修复（9726a76e2）
+
+「类似问题」第二轮排查，两个实锤 + 一个待拍板：
+
+1. **versionCode 停在 860**（上游 v4.0.3 是 932）：老玩家升级后
+   `SPDSettings.version()==versionCode` → WelcomeScene 永久跳过，v4.0.3 更新
+   引导和变更入口全看不到；新存档的版本戳也低于 v3_3_0/v4_0_0，后续任何
+   按版本码迁移的判断会把新档当老档。已升到 **932**（与合并的上游内容一致，
+   覆盖安装 932>860 不受阻）。实机验证：注入 860 冷启动 → 更新窗口出现、
+   点继续后 version pref 写成 932。
+2. **Ringed 更新日志入口被合并吃掉**：上游版 ChangesScene 没有 Ringed 页，
+   `Ringed_Changes`（读 assets/UpdateLogs.md）成死代码。已补回 tab 9：
+   - 挂在现代版本行末尾；竖屏行宽收窄 22×4/48/28 才放得下（216 虚拟宽）
+   - langWarn 不套用在 Ringed 页（UpdateLogs.md 本来就是中文优先）
+   - 实机 tab 逐一验证：0/1/3/4/9 全部可切，Ringed 页 908 亮行正文正常
+3. **待拍板：release 包的更新/新闻服务指向上游仓库**（`githubUpdates` 硬编码
+   `api.github.com/repos/00-Evan/...`，`shatteredNews` 同理）——老 Ringed 就
+   这样，不是合并引入，但 release 玩家会被提示装上游版。选择：改指自己
+   的仓库 / 直接砍掉更新提示（`Updates.supportsUpdates` 已因版本号不含
+   INDEV 而返回 false，目前**实际不会弹**，只是死代码风险）。
+
+**新增调试能力**：`DebugServer` 新增 `scene` 命令（返回场景类名，
+ChangesScene 附 changesSelected）——盲点坐标验证 UI 的时代结束了。
+
+**口径**：排查同类型问题的关键词是「上游约定 vs 本仓库实际」——版本号
+字符串（INDEV/BETA/-debug）、版本码（versionCode）、构建类型接线
+（debug/release 各挂哪个 service 模块）。新增任何依赖构建身份的判断，
+先确认本仓库的构建产物里那个字段长什么样。
