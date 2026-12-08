@@ -328,3 +328,21 @@
 - `ARTIFACT_BEACON` 仍让给上游（灵知之眼已独立到 `RINGED_ITEMS+19`）
 
 取图脚本：`tools/sprite_lab/extract_hunger_shard.py`（按常量名取旧图，可复用为模板）。
+
+## 2026-12-08 ringed 物品的帧键 bug（478bfb060）
+
+**症状**：饥饿碎片在背包格里贴在左上角，看起来「位置歪了」。
+
+**根因**：`assignRingedItemRect` / `assignRingedHalfRect` / `assignRingedIconRect` 用**完整索引**（如 1018）当 `TextureFilm` 的帧键，而查询端一律用 `image - 1000`（18）：
+
+- `ItemSprite.frame()` → `film.get(image - 1000)`
+- `ItemSpriteSheet.Icons.frameIcon()` → `ringedFilm.get(index - 1000)`
+- `Armor.emitter()` → 先 `image - 1000` 再查
+
+键对不上 → 自定矩形从未生效 → 全部退回 `TextureFilm` 自动生成的整格 16×16。`ItemSlot.layout()` 按 `sprite.width/height` 居中，7×14 的碎片被塞进 16 宽的画框，画在格内左半边 → 视觉上贴左上角。
+
+**修法**：三个 assign 方法统一用槽位号当键。
+
+**连带修正**：10 枚戒指原按 8×10 半格声明（含 +4/+3 偏移），实际图形是 12×12 / 12×13；帧一旦生效就会被裁。改为按实际图形尺寸声明，`assignRingedHalfRect` 删除。
+
+**教训**：`TextureFilm` 的键必须与所有查询点一致；新增「带偏移的矩形」前先确认查询端传的是哪种索引。
