@@ -52,7 +52,9 @@ public class DeviceCompat {
 	}
 	
 	public static boolean isDebug(){
-		return Game.version.contains("INDEV");
+		//upstream marks dev builds with INDEV in the version string, this fork uses the
+		//build type suffix (-debug) that its gradle files already append
+		return Game.version.contains("INDEV") || Game.version.contains("-debug");
 	}
 	
 	public static void log( String tag, String message ){
