@@ -27,83 +27,89 @@ package com.shatteredpixel.shatteredpixeldungeon.ui;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
-import com.shatteredpixel.shatteredpixeldungeon.items.trinkets.ShardOfHunger;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.watabou.noosa.BitmapText;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NinePatch;
 import com.watabou.noosa.ui.Component;
 
 /**
- * 饱腹计：自带外框的独立小条，占用生命条右侧的独立位置。
- * 内区按饱食度填充，颜色随状态切换（饱食橙、超额绿、挨饿闪红）；
- * 超出饱腹上限的部分单独画在底部溢出轨上，与原血条互不干扰。
+ * 竖向饱腹计：贴在头像下方的空位，自下而上填充表示剩余饱食度。
+ * 饱食橙、超额绿叠在橙层之上、挨饿时整框闪红。
+ * 条身只有 8 像素宽，读数常驻挂在条下，字号随位数自适应以铺满条宽。
  */
 public class HungerGauge extends Component {
 
-	//图集内两套外框与配套色条的位置（见 tools/sprite_lab/gen_status_gauge_frame.py）
-	private static final int FRAME_WIDE_Y = 128;
-	private static final int FRAME_NARROW_Y = 146;
-	private static final int FRAME_WIDE_W = 44;
-	private static final int FRAME_NARROW_W = 26;
-	private static final int FRAME_WIDE_H = 9;
-	private static final int FRAME_NARROW_H = 5;
+	//图集内竖版图块位置（见 tools/sprite_lab/gen_status_gauge_frame.py）
+	private static final int FRAME_Y = 152;
+	private static final int FRAME_W = 8;
+	private static final int FRAME_H = 34;
 
-	private static final int FILL_W = 42;
-	private static final int FILL_NARROW_W = 24;
-	private static final int FILL_WIDE_Y = 128;
-	private static final int FILL_NARROW_Y = 146;
-	private static final int EXCESS_WIDE_Y = 136;
-	private static final int EXCESS_NARROW_Y = 150;
-	private static final int OVF_WIDE_Y = 144;
-	private static final int OVF_NARROW_Y = 146;
+	private static final int FILL_ORANGE_X = 10;
+	private static final int FILL_GREEN_X = 18;
+	private static final int FILL_Y = 152;
+	private static final int FILL_W = 6;
+	private static final int FILL_H = 32;
+
+
+	//字号下限：位数极多时不再继续缩小，保证仍可辨认
+	private static final float MIN_TEXT_SCALE = 0.3f;
+
+	//四位数以内直接显示，更大时用指数形式
+	private static final int PLAIN_LIMIT = 9999;
+	private static final float EXP_LIMIT = 1e10f;
+
+	private static final int COLOR_TEXT_FED = 0xE0B07A;
+	private static final int COLOR_TEXT_EXCESS = 0xB6DE83;
+	private static final int COLOR_TEXT_STARVING = 0xE2705F;
 
 	private final NinePatch frame;
 	private final Image fill;
 	private final Image excessFill;
-	private final Image overflow;
-
-	private final int fillW;
+	private final BitmapText amount;
 
 	private float blink;
 
-	public HungerGauge( boolean large ) {
+	private int lastSatiety = -1;
+
+	//大界面高度不足，读数改挂在条右侧
+	private final boolean readoutBeside;
+
+	public HungerGauge( boolean readoutBeside ) {
 		super();
+
+		this.readoutBeside = readoutBeside;
 
 		String asset = Assets.Interfaces.STATUS;
 
-		int frameX = 0;
-		int frameY = large ? FRAME_WIDE_Y : FRAME_NARROW_Y;
-		int frameW = large ? FRAME_WIDE_W : FRAME_NARROW_W;
-		int frameH = large ? FRAME_WIDE_H : FRAME_NARROW_H;
-		fillW = large ? FILL_W : FILL_NARROW_W;
-		//填充条与内区等高，铺满外框内部
-		int fillH = frameH - 2;
-		int fillY = large ? FILL_WIDE_Y : FILL_NARROW_Y;
-
-		frame = new NinePatch(asset, frameX, frameY, frameW, frameH, 1, 1, 1, 1);
-		frame.size(frameW, frameH);
+		frame = new NinePatch(asset, 0, FRAME_Y, FRAME_W, FRAME_H, 1, 1, 1, 1);
+		frame.size(FRAME_W, FRAME_H);
 		add(frame);
 
-		fill = new Image(asset, large ? 46 : 28, fillY, fillW, fillH);
+		fill = new Image(asset, FILL_ORANGE_X, FILL_Y, FILL_W, FILL_H);
 		add(fill);
 
-		excessFill = new Image(asset, large ? 46 : 28, large ? EXCESS_WIDE_Y : EXCESS_NARROW_Y, fillW, fillH);
+		excessFill = new Image(asset, FILL_GREEN_X, FILL_Y, FILL_W, FILL_H);
 		add(excessFill);
 
-		overflow = new Image(asset, large ? 46 : 54, large ? OVF_WIDE_Y : OVF_NARROW_Y, fillW, 1);
-		add(overflow);
+		//以底边为原点缩放：比例越高，填充向上延伸越多
+		fill.origin.set(0, FILL_H);
+		excessFill.origin.set(0, FILL_H);
 
-		width = frameW;
-		height = frameH;
+		amount = new BitmapText(PixelScene.pixelFont);
+		add(amount);
+
+		width = FRAME_W;
+		height = FRAME_H;
 	}
 
-	public static int widthFor( boolean large ) {
-		return large ? FRAME_WIDE_W : FRAME_NARROW_W;
+	public static int widthFor() {
+		return FRAME_W;
 	}
 
 	public static int heightFor() {
-		return FRAME_WIDE_H;
+		return FRAME_H;
 	}
 
 	@Override
@@ -112,11 +118,54 @@ public class HungerGauge extends Component {
 		frame.y = y;
 
 		fill.x = excessFill.x = x + 1;
-		fill.y = excessFill.y = y + 1;
 
-		overflow.x = x + 1;
-		overflow.y = y + 1;
-		PixelScene.align(overflow);
+		alignFill();
+
+		placeAmount();
+	}
+
+	private void alignFill() {
+		fill.y = excessFill.y = y + 1;
+	}
+
+	//字号已按条宽收好，左对齐即与条身齐平；大界面高度吃紧时改挂右侧
+	private void placeAmount() {
+		if (readoutBeside) {
+			amount.x = x + FRAME_W + 1;
+			amount.y = y + (FRAME_H - amount.baseLine() * amount.scale.y) / 2f;
+		} else {
+			amount.x = x;
+			amount.y = y + FRAME_H + 2;
+		}
+		PixelScene.align(amount);
+	}
+
+	/** 9999 以内显示整数；更大保留一位小数；超过 1e10 只留整数位。 */
+	static String formatSatiety( float satiety ) {
+		if (satiety <= PLAIN_LIMIT) {
+			return String.valueOf((int) satiety);
+		}
+		return toExponent(satiety, satiety < EXP_LIMIT ? 1 : 0);
+	}
+
+	/** 把 1.2e+05 这类格式收成 1.2e5，指数不补零。 */
+	private static String toExponent( float value, int decimals ) {
+		String raw = String.format("%." + decimals + "e", (double) value);
+		int split = raw.indexOf('e');
+		String mantissa = raw.substring(0, split);
+		String exponent = raw.substring(split + 1);
+
+		boolean negative = exponent.startsWith("-");
+		if (negative || exponent.startsWith("+")) {
+			exponent = exponent.substring(1);
+		}
+		int start = 0;
+		while (start < exponent.length() - 1 && exponent.charAt(start) == '0') {
+			start++;
+		}
+		exponent = exponent.substring(start);
+
+		return mantissa + "e" + (negative ? "-" : "") + exponent;
 	}
 
 	@Override
@@ -134,27 +183,41 @@ public class HungerGauge extends Component {
 		boolean starving = satiety <= 0;
 		boolean excess = satiety > Hunger.STARVING;
 
-		//满腹以内用橙色条，超额时改用绿色条，两者共用同一裁切比例
-		Image active = excess ? excessFill : fill;
-		fill.visible = !starving && !excess;
+		//橙色层：满腹以内按比例填充，满腹即铺满
+		fill.visible = !starving;
 		excessFill.visible = !starving && excess;
+
 		if (!starving) {
-			active.scale.x = Math.max(0.02f, Math.min(1f, satiety / Hunger.STARVING));
+			fill.scale.y = Math.min(1f, satiety / Hunger.STARVING);
+
+			//绿色层：超额时叠在橙层之上，独立按对数曲线增长
+			if (excess) {
+				float over = (float) (Math.log(1 + (satiety - Hunger.STARVING)) / Math.log(1000) / 10);
+				excessFill.scale.y = Math.min(1f, over);
+			}
 		}
 
-		//溢出单独一条，按当前饱腹上限取满
-		if (excess) {
-			float ceiling = Hunger.STARVING + Math.max(ShardOfHunger.extraHunger(), 2550f);
-			overflow.visible = true;
-			overflow.scale.x = Math.max(0.02f, Math.min(1f, (satiety - Hunger.STARVING) / (ceiling - Hunger.STARVING)));
-		} else {
-			overflow.visible = false;
+		//读数常驻：字号按内容自适应，让每串数字都正好填满条宽
+		int shown = (int) satiety;
+		if (shown != lastSatiety) {
+			lastSatiety = shown;
+			amount.text(formatSatiety(satiety));
+			amount.scale.set(1f);
+			amount.measure();
+			//位数越多字号越小；下限避免极端数值糊成一团
+			float fit = FRAME_W / Math.max(1f, amount.width());
+			amount.scale.set(Math.max(MIN_TEXT_SCALE, fit));
+			placeAmount();
 		}
+		amount.hardlight(starving ? COLOR_TEXT_STARVING
+				: excess ? COLOR_TEXT_EXCESS
+				: COLOR_TEXT_FED);
+		amount.visible = true;
+		amount.alpha(0.85f);
 
 		if (starving) {
 			blink += Game.elapsed * 2.2f;
-			float pulse = 0.55f + 0.45f * Math.abs((float) Math.cos(blink));
-			frame.alpha(pulse);
+			frame.alpha(0.55f + 0.45f * Math.abs((float) Math.cos(blink)));
 		} else {
 			frame.alpha(1f);
 		}

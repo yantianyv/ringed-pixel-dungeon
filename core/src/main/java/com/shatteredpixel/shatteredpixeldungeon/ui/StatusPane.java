@@ -246,7 +246,8 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = x + 30;
 			hp.y = shieldHP.y = Dot.y = y + 19;
 
-			hungerGauge.setPos(bg.x + bg.width + 1, hp.y);
+			//大界面状态栏贴屏幕底部，条改放其上沿，避免被裁出屏幕
+			hungerGauge.setPos(x + 1, y - HungerGauge.heightFor() - 1);
 
 			hpText.x = hp.x + (128 - hpText.width())/2f;
 			hpText.y = hp.y + 1;
@@ -292,7 +293,7 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = hpleft;
 			hp.y = shieldHP.y = Dot.y = y + 2;
 
-			hungerGauge.setPos(bg.x + bg.width + 1, hp.y);
+			hungerGauge.setPos(x + 1, y + 47);
 
 			hpText.scale.set(PixelScene.align(0.5f));
 			hpText.x = hp.x + 1;

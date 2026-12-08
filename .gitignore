@@ -31,3 +31,11 @@ local.properties
 CLAUDE.md
 
 .pi/
+# 临时工作区与可再生产物
+.tmp/
+output/
+debug.log
+.tmp_screenshot.png
+
+# sprite_lab 预览图（下划线前缀为临时导出）
+tools/sprite_lab/_*.png
