@@ -30,7 +30,6 @@ local.properties
 .vscode
 CLAUDE.md
 
-.pi/
 # 临时工作区与可再生产物
 .tmp/
 output/
