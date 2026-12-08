@@ -63,10 +63,17 @@ public static final int[] MASKS = {
     CHAMPION_ENEMIES, STRONGER_BOSSES, NO_FOOD, NO_ARMOR, NO_HEALING, NO_HERBALISM, SWARM_INTELLIGENCE, DARKNESS, NO_SCROLLS, INVISIBLE_WAR, ALICE_THRESHOLD, ILLITERACY
 };
 
+    //挑战总数：随机挑战界面按它抽签
+    public static final int MAX_CHALS = MASKS.length;
+
     public static int activeChallenges() {
+        return activeChallenges(Dungeon.challenges);
+    }
+
+    public static int activeChallenges(int mask) {
         int chCount = 0;
         for (int ch : MASKS) {
-            if ((Dungeon.challenges & ch) != 0) {
+            if ((mask & ch) != 0) {
                 chCount++;
             }
         }

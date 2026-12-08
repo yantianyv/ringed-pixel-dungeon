@@ -80,6 +80,11 @@ import com.watabou.utils.RectF;
 
 public class HeroSelectScene extends PixelScene {
 
+    //随机化窗口的选择要在多次打开之间记住；按钮本身跨场景保留也方便回刷图标
+    private static StyledButton challengeButton;
+    private static boolean heroWasRandomized = true;
+    private static boolean chalWasRandomized = false;
+
     private Image background;
     private Image fadeLeft, fadeRight;
     private IconButton btnFade; // only on landscape
@@ -610,6 +615,7 @@ public class HeroSelectScene extends PixelScene {
         private ArrayList<StyledButton> buttons;
         private ArrayList<ColorBlock> spacers;
 
+
         @Override
         protected void createChildren() {
 
@@ -792,7 +798,7 @@ public class HeroSelectScene extends PixelScene {
             buttons.add(dailyButton);
 
             // Add challenge button
-            StyledButton challengeButton = new StyledButton(Chrome.Type.BLANK,
+            challengeButton = new StyledButton(Chrome.Type.BLANK,
                     Messages.get(WndChallenges.class, "title"), 6) {
 
                 @Override
@@ -838,6 +844,35 @@ public class HeroSelectScene extends PixelScene {
                     .icon(Icons.get(SPDSettings.challenges() > 0 ? Icons.CHALLENGE_COLOR : Icons.CHALLENGE_GREY));
             add(challengeButton);
             buttons.add(challengeButton);
+
+            // 至少解锁两个职业后才提供随机开局
+            int unlockedCount = 0;
+            for (HeroClass cls : HeroClass.values()) {
+                if (cls.isUnlocked()) unlockedCount++;
+            }
+            if (unlockedCount >= 2) {
+                StyledButton randomButton = new StyledButton(Chrome.Type.BLANK,
+                        Messages.get(HeroSelectScene.class, "randomize"), 6) {
+                    @Override
+                    protected void onClick() {
+                        if (Badges.isUnlocked(Badges.Badge.VICTORY) || DeviceCompat.isDebug()) {
+                            ShatteredPixelDungeon.scene().addToFront(new WndRandomize());
+                        } else {
+                            // 还没通关过，只随机职业，不碰挑战
+                            HeroClass randomCls;
+                            do {
+                                randomCls = Random.oneOf(HeroClass.values());
+                            } while (!randomCls.isUnlocked());
+                            setSelectedHero(randomCls);
+                            GamesInProgress.randomizedClass = true;
+                        }
+                    }
+                };
+                randomButton.leftJustify = true;
+                randomButton.icon(Icons.SHUFFLE.get());
+                add(randomButton);
+                buttons.add(randomButton);
+            }
 
             // Add cheat button
             StyledButton cheatButton = new StyledButton(Chrome.Type.BLANK, Messages.get(WndCheat.class, "title"), 6) {
@@ -928,4 +963,104 @@ public class HeroSelectScene extends PixelScene {
         }
     }
 
+
+    //随机开局：可选只随机职业、只随机挑战，或两者都随机
+    private class WndRandomize extends Window {
+
+        CheckBox chkHero;
+        CheckBox chkChals;
+        OptionSlider optChals;
+
+        WndRandomize() {
+            super();
+
+            chkHero = new CheckBox(Messages.get(HeroSelectScene.class, "randomize_hero")) {
+                @Override
+                public void checked(boolean value) {
+                    super.checked(value);
+                    heroWasRandomized = value;
+                }
+            };
+            chkHero.setRect(0, 0, 120, 16);
+            chkHero.checked(heroWasRandomized);
+            add(chkHero);
+
+            chkChals = new CheckBox(Messages.get(HeroSelectScene.class, "randomize_chals")) {
+                @Override
+                public void checked(boolean value) {
+                    super.checked(value);
+                    optChals.enable(value);
+                    chalWasRandomized = value;
+                }
+            };
+            chkChals.setRect(0, 20, 120, 16);
+            add(chkChals);
+
+            int max = Challenges.MAX_CHALS;
+            optChals = new OptionSlider(Messages.get(HeroSelectScene.class, "randomize_chals_title"),
+                    "0", Integer.toString(max), 0, max) {
+                @Override
+                protected void onChange() {
+                    //确定了才生效
+                }
+            };
+            optChals.enable(false);
+            optChals.setSelectedValue(Challenges.activeChallenges(SPDSettings.challenges()));
+            optChals.setRect(0, 38, 120, 22);
+            add(optChals);
+
+            chkChals.checked(chalWasRandomized);
+
+            RedButton btnCancel = new RedButton(Messages.get(HeroSelectScene.class, "randomize_cancel")) {
+                @Override
+                protected void onClick() {
+                    super.onClick();
+                    hide();
+                }
+            };
+            btnCancel.setRect(61, 64, 60, 16);
+            add(btnCancel);
+
+            RedButton btnConfirm = new RedButton(Messages.get(HeroSelectScene.class, "randomize_confirm")) {
+                @Override
+                protected void onClick() {
+                    super.onClick();
+                    hide();
+
+                    if (chkChals.checked()) {
+                        int chals = optChals.getSelectedValue();
+                        ArrayList<Integer> chalMasks = new ArrayList<>();
+                        for (int i = 0; i < Challenges.MAX_CHALS; i++) {
+                            chalMasks.add(Challenges.MASKS[i]);
+                        }
+                        Random.shuffle(chalMasks);
+                        int mask = 0;
+                        for (int i = 0; i < chals; i++) {
+                            mask += chalMasks.remove(0);
+                        }
+                        SPDSettings.challenges(mask);
+                        if (challengeButton != null) {
+                            challengeButton.icon(Icons.get(mask > 0 ? Icons.CHALLENGE_COLOR : Icons.CHALLENGE_GREY));
+                        }
+                        ShatteredPixelDungeon.scene().addToFront(new WndChallenges(mask, false));
+                    }
+
+                    if (chkHero.checked()) {
+                        HeroClass randomCls;
+                        do {
+                            randomCls = Random.oneOf(HeroClass.values());
+                        } while (!randomCls.isUnlocked());
+                        setSelectedHero(randomCls);
+                        GamesInProgress.randomizedClass = true;
+                    } else {
+                        setSelectedHero(GamesInProgress.selectedClass);
+                    }
+                }
+            };
+            btnConfirm.setRect(0, 64, 60, 16);
+            add(btnConfirm);
+
+            resize(120, (int) btnConfirm.bottom());
+        }
+    }
 }
