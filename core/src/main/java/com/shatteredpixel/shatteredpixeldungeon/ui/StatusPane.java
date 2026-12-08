@@ -3,7 +3,7 @@
  * Copyright (C) 2012-2015 Oleg Dolya
  *
  * Shattered Pixel Dungeon
- * Copyright (C) 2014-2025 Evan Debenham
+ * Copyright (C) 2014-2026 Evan Debenham
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -18,6 +18,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>
  */
+
 package com.shatteredpixel.shatteredpixeldungeon.ui;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
@@ -40,6 +41,7 @@ import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.NinePatch;
+import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.particles.Emitter;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.ColorMath;
@@ -47,275 +49,321 @@ import com.watabou.utils.GameMath;
 
 public class StatusPane extends Component {
 
-    private NinePatch bg;
-    private Image avatar;
-    private Button heroInfo;
-    public static float talentBlink;
-    private float warning;
+	private NinePatch bg;
+	private Image avatar;
+	private Button heroInfo;
+	public static float talentBlink;
+	private float warning;
 
-    public static final float FLASH_RATE = (float) (Math.PI * 1.5f); //1.5 blinks per second
+	public static final float FLASH_RATE = (float)(Math.PI*1.5f); //1.5 blinks per second
 
-    private int lastTier = 0;
+	private int lastTier = 0;
 
-    private Image rawShielding;
-    private Image shieldedHP;
-    private Image hp;
-    private BitmapText hpText;
-    private Button heroInfoOnBar;
+	private Image shieldHP;
+	private Image hp;
+	private Image Dot; //a visual darkening over HP and shield that shows total incoming DOT
+	private BitmapText hpText;
+	private Button heroInfoOnBar;
 
-    private Image exp;
-    private BitmapText expText;
+	private Image exp;
+	private BitmapText expText;
 
-    private int lastLvl = -1;
+	private int lastLvl = -1;
 
-    private BitmapText level;
+	private BitmapText level;
 
-    private BuffIndicator buffs;
-    private Compass compass;
+	private BuffIndicator buffs;
+	private Compass compass;
 
-    private BusyIndicator busy;
-    private CircleArc counter;
+	private BusyIndicator busy;
+	private CircleArc counter;
 
-    private boolean large;
+	private boolean large;
 
-    // Hunger display
-    private Image hunger;
-    private Image excessHunger;
-    private BitmapText hungerText;
+	private Image hunger;
+	private Image excessHunger;
+	private BitmapText hungerText;
 
-    public StatusPane(boolean large) {
-        super();
+	//potentially extends the hero portrait space to avoid some cutouts
+	public static float heroPaneExtraWidth = 0;
+	private NinePatch heroPaneCutout;
+	//potentially shrinks and/or repositions the hp bar to avoid some cutouts
+	public static int hpBarMaxWidth = 50;
+	private Image hpCutout;
+	//potentially adjusts the row(s) of the the buff indicator to avoid some cutouts
+	public static float[] buffBarRowMaxWidths;
+	public static float[] buffBarRowAdjusts;
 
-        String asset = Assets.Interfaces.STATUS;
+	public StatusPane( boolean large ){
+		super();
 
-        this.large = large;
+		String asset = Assets.Interfaces.STATUS;
 
-        if (large) {
-            bg = new NinePatch(asset, 0, 64, 41, 39, 33, 0, 4, 0);
-        } else {
-            bg = new NinePatch(asset, 0, 0, 128, 36, 114, 0, 0, 0);
-        }
-        add(bg);
+		this.large = large;
 
-        heroInfo = new Button() {
-            @Override
-            protected void onClick() {
-                Camera.main.panTo(Dungeon.hero.sprite.center(), 5f);
-                GameScene.show(new WndHero());
-            }
+		if (large)  bg = new NinePatch( asset, 0, 64, 41, 39, 33, 0, 4, 0 );
+		else        bg = new NinePatch( asset, 0,  0, 82, 38, 32, 0, 5, 0 );
+		add( bg );
 
-            @Override
-            public GameAction keyAction() {
-                return SPDAction.HERO_INFO;
-            }
+		heroPaneCutout = new NinePatch(asset, 0, 0, 5, 36, 4, 0, 0, 0);
+		heroPaneCutout.visible = false;
+		add(heroPaneCutout);
 
-            @Override
-            protected String hoverText() {
-                return Messages.titleCase(Messages.get(WndKeyBindings.class, "hero_info"));
-            }
-        };
-        add(heroInfo);
+		hpCutout = new Image(asset, 90, 0, 12, 9);
+		hpCutout.visible = false;
+		add(hpCutout);
 
-        avatar = HeroSprite.avatar(Dungeon.hero);
-        add(avatar);
+		heroInfo = new Button(){
+			@Override
+			protected void onPointerDown() {
+				Sample.INSTANCE.play( Assets.Sounds.CLICK );
+				bg.brightness(1.2f);
+				heroPaneCutout.brightness(1.2f);
+			}
 
-        talentBlink = 0;
+			@Override
+			protected void onPointerUp() {
+				bg.resetColor();
+				heroPaneCutout.resetColor();
+			}
 
-        compass = new Compass(Statistics.amuletObtained ? Dungeon.level.entrance() : Dungeon.level.exit());
-        add(compass);
+			@Override
+			protected void onClick () {
+				Camera.main.panTo( Dungeon.hero.sprite.center(), 5f );
+				GameScene.show( new WndHero() );
+			}
+			
+			@Override
+			public GameAction keyAction() {
+				return SPDAction.HERO_INFO;
+			}
 
-        // Initialize hunger display (right of HP bar)
-        if (large) {
-            hunger = new Image(asset, 0, 112, 64, 9);
-            excessHunger = new Image(asset, 0, 112, 64, 9);
-        } else {
-            hunger = new Image(asset, 0, 36, 25, 4);
-            excessHunger = new Image(asset, 0, 40, 25, 4);
-        }
-        hunger.color(0xC68749); // Orange
-        excessHunger.color(0x00FF00);
-        add(hunger);
-        add(excessHunger);
+			@Override
+			protected String hoverText() {
+				return Messages.titleCase(Messages.get(WndKeyBindings.class, "hero_info"));
+			}
+		};
+		add(heroInfo);
 
-        hungerText = new BitmapText(PixelScene.pixelFont);
-        hungerText.alpha(0.6f);
-        add(hungerText);
+		avatar = HeroSprite.avatar( Dungeon.hero );
+		add( avatar );
 
-        if (large) {
-            rawShielding = new Image(asset, 0, 112, 128, 9);
-        } else {
-            rawShielding = new Image(asset, 0, 40, 50, 4);
-        }
-        rawShielding.alpha(0.5f);
-        add(rawShielding);
+		talentBlink = 0;
 
-        if (large) {
-            shieldedHP = new Image(asset, 0, 112, 128, 9);
-        } else {
-            shieldedHP = new Image(asset, 0, 40, 50, 4);
-        }
-        add(shieldedHP);
+		compass = new Compass( Statistics.amuletObtained ? Dungeon.level.entrance() : Dungeon.level.exit() );
+		add( compass );
 
-        if (large) {
-            hp = new Image(asset, 0, 103, 128, 9);
-        } else {
-            hp = new Image(asset, 0, 36, 50, 4);
-        }
-        add(hp);
+		if (large) {
+			hunger = new Image(asset, 0, 112, 64, 9);
+			excessHunger = new Image(asset, 0, 112, 64, 9);
+		} else {
+			hunger = new Image(asset, 0, 44, 25, 4);
+			excessHunger = new Image(asset, 0, 44, 25, 4);
+		}
+		hunger.color(0xC68749);
+		excessHunger.color(0x00FF00);
+		add(hunger);
+		add(excessHunger);
+		hungerText = new BitmapText(PixelScene.pixelFont);
+		hungerText.alpha(0.6f);
+		add(hungerText);
 
-        hpText = new BitmapText(PixelScene.pixelFont);
-        hpText.alpha(0.6f);
-        add(hpText);
+		if (large)  shieldHP = new Image(asset, 0, 112, 128, 9);
+		else        shieldHP = new Image(asset, 0, 44, 50, 4);
+		add(shieldHP);
 
-        heroInfoOnBar = new Button() {
-            @Override
-            protected void onClick() {
-                Camera.main.panTo(Dungeon.hero.sprite.center(), 5f);
-                GameScene.show(new WndHero());
-            }
-        };
-        add(heroInfoOnBar);
+		if (large)  hp = new Image(asset, 0, 103, 128, 9);
+		else        hp = new Image(asset, 0, 40, 50, 4);
+		add( hp );
 
-        if (large) {
-            exp = new Image(asset, 0, 121, 128, 7);
-        } else {
-            exp = new Image(asset, 0, 44, 16, 1);
-        }
-        add(exp);
+		if (large)  Dot = new Image(asset, 0, 103, 128, 9);
+		else        Dot = new Image(asset, 0, 40, 50, 4);
+		Dot.hardlight(0, 0, 0);
+		Dot.alpha(0.25f);
+		add( Dot );
 
-        if (large) {
-            expText = new BitmapText(PixelScene.pixelFont);
-            expText.hardlight(0xFFFFAA);
-            expText.alpha(0.6f);
-            add(expText);
-        }
+		hpText = new BitmapText(PixelScene.pixelFont);
+		hpText.alpha(0.6f);
+		add(hpText);
 
-        level = new BitmapText(PixelScene.pixelFont);
-        level.hardlight(0xFFFFAA);
-        add(level);
+		heroInfoOnBar = new Button(){
+			@Override
+			protected void onPointerDown() {
+				Sample.INSTANCE.play( Assets.Sounds.CLICK );
+				bg.brightness(1.2f);
+				heroPaneCutout.brightness(1.2f);
+			}
 
-        buffs = new BuffIndicator(Dungeon.hero, large);
-        add(buffs);
+			@Override
+			protected void onPointerUp() {
+				bg.resetColor();
+				heroPaneCutout.resetColor();
+			}
 
-        busy = new BusyIndicator();
-        add(busy);
+			@Override
+			protected void onClick () {
+				Camera.main.panTo( Dungeon.hero.sprite.center(), 5f );
+				GameScene.show( new WndHero() );
+			}
+		};
+		add(heroInfoOnBar);
 
-        counter = new CircleArc(18, 4.25f);
-        counter.color(0x808080, true);
-        counter.show(this, busy.center(), 0f);
-    }
+		if (large)  exp = new Image(asset, 0, 121, 128, 7);
+		else        exp = new Image(asset, 0, 48, 17, 4);
+		add( exp );
 
-    @Override
-    protected void layout() {
-        height = large ? 39 : 32;
+		expText = new BitmapText(PixelScene.pixelFont);
+		expText.hardlight( 0xFFFFAA );
+		expText.alpha(0.6f);
+		add(expText);
 
-        bg.x = x;
-        bg.y = y;
-        if (large) {
-            bg.size(160 + 64, bg.height); // Width for combined bars
-        } else {
-            //30px 英雄区 + 50px 生命条 + 25px 饥饿条及边框
-            bg.size(114, bg.height);
-        }
+		level = new BitmapText( PixelScene.pixelFont);
+		level.hardlight( 0xFFFFAA );
+		add( level );
 
-        avatar.x = bg.x - avatar.width / 2f + 15;
-        avatar.y = bg.y - avatar.height / 2f + (large ? 15 : 16);
-        PixelScene.align(avatar);
+		buffs = new BuffIndicator( Dungeon.hero, large );
+		add( buffs );
 
-        heroInfo.setRect(x, y + (large ? 0 : 1), 30, large ? 40 : 30);
+		busy = new BusyIndicator();
+		add( busy );
 
-        compass.x = avatar.x + avatar.width / 2f - compass.origin.x;
-        compass.y = avatar.y + avatar.height / 2f - compass.origin.y;
-        PixelScene.align(compass);
+		counter = new CircleArc(18, 4.25f);
+		counter.color( 0x808080, true );
+		counter.show(this, busy.center(), 0f);
+	}
 
-        if (large) {
-            // HP bar position
-            hp.x = shieldedHP.x = rawShielding.x = x + 30;
-            hp.y = shieldedHP.y = rawShielding.y = y + 19;
+	@Override
+	protected void layout() {
 
-            // Hunger bar positioned immediately right of HP bar with no gap
-            hunger.x = excessHunger.x = hp.x + hp.width;
-            hunger.y = excessHunger.y = hp.y;
+		height = large ? 39 : 38;
 
-            hungerText.x = hunger.x;
-            hungerText.y = hunger.y + 1;
-            PixelScene.align(hungerText);
+		float heroPaneWidth = 30 + heroPaneExtraWidth;
 
-            hpText.x = hp.x + (128 - hpText.width()) / 2f;
-            hpText.y = hp.y + 1;
-            PixelScene.align(hpText);
+		bg.x = x + heroPaneExtraWidth;
+		bg.y = y;
+		if (large)  bg.size( 160 + 64, bg.height ); //生命条与饥饿条并列
+		else        bg.size(hpBarMaxWidth+32+27, bg.height ); //生命条右侧追加饥饿条
 
-            exp.x = x + 30;
-            exp.y = y + 30;
+		avatar.x = bg.x - avatar.width / 2f + 15;
+		avatar.y = bg.y - avatar.height / 2f + 16;
+		PixelScene.align(avatar);
 
-            expText.x = exp.x + (192 - expText.width()) / 2f;
-            expText.y = exp.y;
-            PixelScene.align(expText);
+		heroInfo.setRect( x, y, heroPaneWidth, large ? 40 : 36 );
 
-            heroInfoOnBar.setRect(heroInfo.right(), y + 19, 130, 20);
+		compass.x = avatar.x + avatar.width / 2f - compass.origin.x;
+		compass.y = avatar.y + avatar.height / 2f - compass.origin.y;
+		PixelScene.align(compass);
 
-            buffs.setRect(x + 31, y, 128, 16);
+		if (large) {
+			exp.x = x + 30;
+			exp.y = y + 30;
 
-            busy.x = x + bg.width + 1;
-            busy.y = y + bg.height - 9;
-        } else {
-            // Small layout remains unchanged
-            hp.x = shieldedHP.x = rawShielding.x = x + 30;
-            hp.y = shieldedHP.y = rawShielding.y = y + 3;
+			hp.x = shieldHP.x = Dot.x = x + 30;
+			hp.y = shieldHP.y = Dot.y = y + 19;
 
-            hunger.x = excessHunger.x = hp.x + hp.width + 2;
-            hunger.y = excessHunger.y = hp.y;
+			hunger.x = excessHunger.x = hp.x + hp.width;
+			hunger.y = excessHunger.y = hp.y;
 
-            hungerText.scale.set(PixelScene.align(0.5f));
-            hungerText.x = hunger.x + 1;
-            hungerText.y = hunger.y + (hunger.height - (hungerText.baseLine() + hungerText.scale.y)) / 2f;
-            hungerText.y -= 0.001f;
-            PixelScene.align(hungerText);
+			hungerText.x = hunger.x;
+			hungerText.y = hunger.y + 1;
+			PixelScene.align(hungerText);
 
-            hpText.scale.set(PixelScene.align(0.5f));
-            hpText.x = hp.x + 1;
-            hpText.y = hp.y + (hp.height - (hpText.baseLine() + hpText.scale.y)) / 2f;
-            hpText.y -= 0.001f;
-            PixelScene.align(hpText);
+			hpText.x = hp.x + (128 - hpText.width())/2f;
+			hpText.y = hp.y + 1;
+			PixelScene.align(hpText);
 
-            exp.x = x;
-            exp.y = y;
+			expText.x = exp.x + (128 - expText.width())/2f;
+			expText.y = exp.y;
+			PixelScene.align(expText);
 
-            heroInfoOnBar.setRect(heroInfo.right(), y, 50, 9);
+			heroInfoOnBar.setRect(heroInfo.right(), y + 19, 130, 20);
 
-            buffs.setRect(x + 31, y + 9, 50, 8);
+			//little extra for 14th buff
+			buffs.setRect(x + 31, y, 142, 16);
 
-            busy.x = x + 1;
-            busy.y = y + 33;
-        }
+			busy.x = x + bg.width + 1;
+			busy.y = y + bg.height - 9;
+		} else {
+			exp.x = x+2;
+			exp.y = y+30;
 
-        level.text(Integer.toString(Dungeon.hero.lvl));
-        level.measure();
-        if (large) {
-            level.x = x + (30f - level.width()) / 2f;
-            level.y = y + 33f - level.baseLine() / 2f;
-        } else {
-            level.x = x + 27.5f - level.width() / 2f;
-            level.y = y + 28.0f - level.baseLine() / 2f;
-        }
-        PixelScene.align(level);
+			if (heroPaneExtraWidth > 0){
+				heroPaneCutout.visible = true;
+				heroPaneCutout.x = x;
+				heroPaneCutout.y = y;
+				heroPaneCutout.size(heroPaneExtraWidth+4, heroPaneCutout.height);
+			}
 
-        counter.point(busy.center());
-    }
+			float hpleft = x + heroPaneWidth;
+			if (hpBarMaxWidth < 82){
+				//the class variable assumes the left of the bar can't move, but we can inset it 9px
+				int hpWidth = (int)hpBarMaxWidth;
+				if (hpWidth <= 41){
+					hpleft -= 9;
+					hpWidth += 9;
+					hpCutout.visible = true;
+					hpCutout.x = hpleft - 2;
+					hpCutout.y = y;
+				}
+				hp.frame(50-hpWidth, 40, 50, 4);
+				shieldHP.frame(50-hpWidth, 44, 50, 4);
+			}
 
-    private static final int[] warningColors = new int[]{0x660000, 0xCC0000, 0x660000};
+			hp.x = shieldHP.x = Dot.x = hpleft;
+			hp.y = shieldHP.y = Dot.y = y + 2;
 
-    private int oldHP = 0;
-    private int oldShield = 0;
-    private int oldMax = 0;
+			hunger.x = excessHunger.x = hp.x + hp.width + 2;
+			hunger.y = excessHunger.y = hp.y;
 
-    @Override
-    public void update() {
-        super.update();
+			hungerText.scale.set(PixelScene.align(0.5f));
+			hungerText.x = hunger.x + 1;
+			hungerText.y = hunger.y + (hunger.height - (hungerText.baseLine() + hungerText.scale.y)) / 2f;
+			hungerText.y -= 0.001f;
+			PixelScene.align(hungerText);
 
-        int health = Dungeon.hero.HP;
-        int shield = Dungeon.hero.shielding();
-        int max = Dungeon.hero.HT;
+			hpText.scale.set(PixelScene.align(0.5f));
+			hpText.x = hp.x + 1;
+			hpText.y = hp.y + (hp.height - (hpText.baseLine()+hpText.scale.y))/2f;
+			hpText.y -= 0.001f; //prefer to be slightly higher
+			PixelScene.align(hpText);
+
+			expText.scale.set(PixelScene.align(0.5f));
+			expText.x = exp.x + 1;
+			expText.y = exp.y + (exp.height - (expText.baseLine()+expText.scale.y))/2f;
+			expText.y -= 0.001f; //prefer to be slightly higher
+			PixelScene.align(expText);
+
+			heroInfoOnBar.setRect(heroInfo.right(), y, 50, 9);
+
+			if (buffBarRowMaxWidths != null){
+				buffs.rowWidthLimits = buffBarRowMaxWidths;
+			}
+			if (buffBarRowAdjusts != null){
+				buffs.rowHeightAdjusts = buffBarRowAdjusts;
+			}
+			buffs.setRect( x + heroPaneWidth + 1, y + 8, 55, 16 );
+
+			busy.x = x + 1;
+			busy.y = y + 37;
+		}
+
+		counter.point(busy.center());
+	}
+	
+	private static final int[] warningColors = new int[]{0x660000, 0xCC0000, 0x660000};
+
+	private int oldHP = 0;
+	private int oldShield = 0;
+	private int oldMax = 0;
+
+	@Override
+	public void update() {
+		super.update();
+		
+		int health = Dungeon.hero.HP;
+		int shield = Dungeon.hero.shielding();
+		int incomingDOT = Dungeon.hero.incomingDOT();
+		int max = Dungeon.hero.HT;
 
 		if (!Dungeon.hero.isAlive()) {
 			avatar.tint(0x000000, 0.5f);
@@ -330,133 +378,130 @@ public class StatusPane extends Component {
 			avatar.resetColor();
 		}
 
-        hp.scale.x = Math.max(0, (health - shield) / (float) max);
-        shieldedHP.scale.x = health / (float) max;
+		float healthPercent = health/(float)max;
+		float shieldPercent = shield/(float)max;
+		float DOTPercent    = incomingDOT/(float)max;
 
-        if (shield > health) {
-            rawShielding.scale.x = Math.min(1, shield / (float) max);
-        } else {
-            rawShielding.scale.x = 0;
-        }
+		if (healthPercent + shieldPercent > 1f){
+			float excess = healthPercent + shieldPercent;
+			healthPercent /= excess;
+			shieldPercent /= excess;
+			DOTPercent    /= excess;
+		}
 
-        if (oldHP != health || oldShield != shield || oldMax != max) {
-            if (shield <= 0) {
-                hpText.text(health + "/" + max);
-            } else {
-                hpText.text(health + "+" + shield + "/" + max);
-            }
-            oldHP = health;
-            oldShield = shield;
-            oldMax = max;
-        }
+		hp.scale.x = healthPercent;
+		shieldHP.scale.x = healthPercent + shieldPercent;
+		Dot.scale.x = Math.min(DOTPercent, shieldHP.scale.x);
+		Dot.x = shieldHP.x + shieldHP.width() - Dot.width();
 
-        // Update hunger display
-        if (Dungeon.hero.buff(Hunger.class) != null) {
-            float hungerVal = Dungeon.hero.buff(Hunger.class).full();
-            float maxHunger = Hunger.STARVING;
+		if (Dungeon.hero.buff(Hunger.class) != null) {
+			float hungerVal = Dungeon.hero.buff(Hunger.class).full();
+			float maxHunger = Hunger.STARVING;
+			if (hungerVal <= maxHunger) {
+				hunger.scale.x = hungerVal / maxHunger;
+				excessHunger.scale.x = 0;
+			} else {
+				hunger.scale.x = 1;
+				float excess = (float) (Math.log(1 + (hungerVal - maxHunger)) / Math.log(1000) / 10);
+				excessHunger.scale.x = Math.min(1, excess);
+			}
+			String hungerStr = String.valueOf((int) hungerVal);
+			hungerText.text(hungerStr.length() > 7 ? String.format("%.2e", hungerVal) : hungerStr);
+			hungerText.measure();
+			if (large) {
+				hungerText.x = hunger.x + (64 / 2 - Math.round(hungerText.width() / 4) * 2);
+			} else {
+				hungerText.x = hunger.x + (25 / 2 - Math.round(hungerText.width() / 4) * 2);
+			}
+		} else {
+			hunger.scale.x = 0;
+			excessHunger.scale.x = 0;
+			hungerText.text("");
+		}
 
-            if (hungerVal <= maxHunger) {
-                hunger.scale.x = hungerVal / maxHunger;
-                excessHunger.scale.x = 0;
-            } else {
-                hunger.scale.x = 1;
-                float excess = (float) (Math.log(1 + (hungerVal - maxHunger)) / Math.log(1000) / 10);
-                excessHunger.scale.x = Math.min(1, excess);
-            }
-            String hungerStr = String.valueOf((int) hungerVal);
-            if (hungerStr.length() > 7) {
-                hungerText.text(String.format("%.2e", hungerVal));
-            } else {
-                hungerText.text(hungerStr);
-            }
-            hungerText.measure();
-            if (large) {
-                hungerText.x = hunger.x + (64 / 2 - Math.round(hungerText.width() / 4) * 2);
-            } else {
-                hungerText.x = hunger.x + (25 / 2 - Math.round(hungerText.width() / 4) * 2);
-            }
-        } else {
-            hunger.scale.x = 0;
-            excessHunger.scale.x = 0;
-            hungerText.text("null");
-        }
+		if (oldHP != health || oldShield != shield || oldMax != max){
+			if (shield <= 0) {
+				hpText.text(health + "/" + max);
+			} else {
+				hpText.text(health + "+" + shield + "/" + max);
+			}
+			oldHP = health;
+			oldShield = shield;
+			oldMax = max;
+		}
 
-        if (large) {
-            exp.scale.x = (192 / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
+		if (large) {
+			exp.scale.x = (128 / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
 
-            hpText.measure();
-            hpText.x = hp.x + (192 - hpText.width()) / 2f;
+			hpText.measure();
+			hpText.x = hp.x + (128 - hpText.width())/2f;
 
-            expText.text(Dungeon.hero.exp + "/" + Dungeon.hero.maxExp());
-            expText.measure();
-            expText.x = exp.x + (192 - expText.width()) / 2f;
-        } else {
-            // exp.scale.x = (width / 100) * Dungeon.hero.exp / Dungeon.hero.maxExp();
-            // exp.scale.x = exp.width / 2;
-            exp.scale.x = (width / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
-        }
+			expText.text(Dungeon.hero.exp + "/" + Dungeon.hero.maxExp());
+			expText.measure();
+			expText.x = hp.x + (128 - expText.width())/2f;
 
-        if (Dungeon.hero.lvl != lastLvl) {
-            if (lastLvl != -1) {
-                showStarParticles();
-            }
+		} else {
+			exp.scale.x = ((17 + heroPaneExtraWidth) / exp.width) * Dungeon.hero.exp / Dungeon.hero.maxExp();
+			expText.text(Dungeon.hero.exp + "/" + Dungeon.hero.maxExp());
+		}
 
-            lastLvl = Dungeon.hero.lvl;
+		if (Dungeon.hero.lvl != lastLvl) {
 
-            if (large) {
-                level.text("lv. " + lastLvl);
-            } else {
-                level.text(Integer.toString(lastLvl));
-            }
-            level.measure();
-            if (large) {
-                level.x = x + (30f - level.width()) / 2f;
-                level.y = y + 33f - level.baseLine() / 2f;
-            } else {
-                level.x = x + 27.5f - level.width() / 2f;
-                level.y = y + 28.0f - level.baseLine() / 2f;
-            }
-            PixelScene.align(level);
-        }
+			if (lastLvl != -1) {
+				showStarParticles();
+			}
 
-        int tier = Dungeon.hero.tier();
-        if (tier != lastTier) {
-            lastTier = tier;
-            avatar.copy(HeroSprite.avatar(Dungeon.hero));
-        }
+			lastLvl = Dungeon.hero.lvl;
 
-        counter.setSweep((1f - Actor.now() % 1f) % 1f);
-    }
+			if (large){
+				level.text( "lv. " + lastLvl );
+				level.measure();
+				level.x = x + (30f - level.width()) / 2f;
+				level.y = y + 33f - level.baseLine() / 2f;
+			} else {
+				level.text( Integer.toString( lastLvl ) );
+				level.measure();
+				level.x = x + heroPaneExtraWidth + 25.5f - level.width() / 2f;
+				level.y = y + 31.0f - level.baseLine() / 2f;
+			}
+			PixelScene.align(level);
+		}
 
-    public void updateAvatar() {
-        avatar.copy(HeroSprite.avatar(Dungeon.hero));
-    }
+		int tier = Dungeon.hero.tier();
+		if (tier != lastTier) {
+			lastTier = tier;
+			avatar.copy( HeroSprite.avatar( Dungeon.hero ) );
+		}
 
-    public void alpha(float value) {
-        value = GameMath.gate(0, value, 1f);
-        bg.alpha(value);
-        avatar.alpha(value);
-        rawShielding.alpha(0.5f * value);
-        shieldedHP.alpha(value);
-        hp.alpha(value);
-        hpText.alpha(0.6f * value);
-        hunger.alpha(value);
-        excessHunger.alpha(value);
-        hungerText.alpha(0.6f * value);
-        exp.alpha(value);
-        if (expText != null) {
-            expText.alpha(0.6f * value);
-        }
-        level.alpha(value);
-        compass.alpha(value);
-        busy.alpha(value);
-        counter.alpha(value);
-    }
+		counter.setSweep((1f - Actor.now()%1f)%1f);
+	}
 
-    public void showStarParticles() {
-        Emitter emitter = (Emitter) recycle(Emitter.class);
-        emitter.revive();
-        emitter.pos(avatar.center());
-        emitter.burst(Speck.factory(Speck.STAR), 12);
-    }
+	public void updateAvatar(){
+		avatar.copy( HeroSprite.avatar( Dungeon.hero ) );
+	}
+
+	public void alpha( float value ){
+		value = GameMath.gate(0, value, 1f);
+		bg.alpha(value);
+		heroPaneCutout.alpha(value);
+		hpCutout.alpha(value);
+		avatar.alpha(value);
+		shieldHP.alpha(value);
+		hp.alpha(value);
+		hpText.alpha(0.6f*value);
+		exp.alpha(value);
+		if (expText != null) expText.alpha(0.6f*value);
+		level.alpha(value);
+		compass.alpha(value);
+		busy.alpha(value);
+		counter.alpha(value);
+	}
+
+	public void showStarParticles(){
+		Emitter emitter = (Emitter)recycle( Emitter.class );
+		emitter.revive();
+		emitter.pos( avatar.center() );
+		emitter.burst( Speck.factory( Speck.STAR ), 12 );
+	}
+
 }

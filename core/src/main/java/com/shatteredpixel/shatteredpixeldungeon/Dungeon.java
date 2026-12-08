@@ -82,6 +82,7 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.PrisonLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.SewerLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.secret.SecretRoom;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SpecialRoom;
@@ -312,6 +313,12 @@ public class Dungeon {
         return generatedLevels.contains(depth + 1000 * branch);
     }
 
+    public static boolean isCreatingLevel() {
+        return creatingLevel;
+    }
+
+    private static boolean creatingLevel = false;
+
     public static Level newLevel() {
 
         Dungeon.level = null;
@@ -379,6 +386,12 @@ public class Dungeon {
                 case 14:
                     level = new MiningLevel();
                     break;
+                case 16:
+                case 17:
+                case 18:
+                case 19:
+                    level = new VaultLevel();
+                    break;
                 default:
                     level = new DeadEndLevel();
             }
@@ -407,7 +420,15 @@ public class Dungeon {
 
         Statistics.qualifiedForBossRemainsBadge = false;
 
-        level.create();
+        // 房间绘制也可能访问当前层（金库陷阱、地形图块与粒子）。
+        // 在 create 前绑定，避免生成阶段出现半初始化引用。
+        creatingLevel = true;
+        try {
+            Dungeon.level = level;
+            level.create();
+        } finally {
+            creatingLevel = false;
+        }
 
         if (branch == 0) {
             Statistics.qualifiedForNoKilling = !bossLevel();

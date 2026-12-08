@@ -1304,7 +1304,7 @@ public class GameScene extends PixelScene {
 
     //updates the whole map
     public static void updateMap() {
-        if (scene != null) {
+        if (scene != null && !Dungeon.isCreatingLevel()) {
             scene.tiles.updateMap();
             scene.visualGrid.updateMap();
             scene.terrainFeatures.updateMap();
@@ -1315,7 +1315,7 @@ public class GameScene extends PixelScene {
     }
 
     public static void updateMap(int cell) {
-        if (scene != null) {
+        if (scene != null && !Dungeon.isCreatingLevel()) {
             scene.tiles.updateMapCell(cell);
             scene.visualGrid.updateMapCell(cell);
             scene.terrainFeatures.updateMapCell(cell);
