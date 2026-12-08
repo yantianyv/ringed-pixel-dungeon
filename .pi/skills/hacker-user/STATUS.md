@@ -407,3 +407,38 @@
 **结论**：文案层在结构上已经干净，剩下的只是逐条核对语义（这轮修掉的 5 处天赋数值错配就是这一类）。
 
 **后续可做**：物品 `stats`/`ability_desc` 里的数值 vs 代码（量比天赋大一个数量级，需要人工看）；怪物/BOSS 数值文案。
+
+## 2026-12-09 夜间自主推进小结（68700b5d4）
+
+### 已完成
+
+**随机开局功能补回**（68700b5d4）：上游 v3.3.0 的随机化入口整个缺失——
+`GamesInProgress.randomizedClass` 字段在、文案 key 在、`Icons.SHUFFLE` 图标在，
+就是没有按钮，导致「全随机通关」徽章永远拿不到。已补：
+`Challenges.MAX_CHALS`（= MASKS 长度 12）、`activeChallenges(int)` 重载、
+`HeroSelectScene` 的随机化按钮与 `WndRandomize` 窗口（可选随机职业/随机挑战数，
+选择记忆）。
+
+验证情况：编译通过；`Icons.SHUFFLE` 图标区确认有像素；竖屏职业选择界面
+实测可正常选中职业并出现「开始」按钮。**随机化窗口本身未点到**（optionsPane
+的齿轮按钮在竖屏下位置难命中），但它只是标准 Window（自动居中），不依赖
+竖屏排版，风险低。**下次真机试玩请顺手点一下齿轮里的「随机化」。**
+
+### 顺带确认的既有事实（不是 bug）
+
+- 竖屏职业选择界面**故意**不显示职业描述与标题（`heroName`/`heroDesc` 注释标注
+  "only on landscape"），未选职业时整屏只有底部英雄栏；选中后才会出现「开始」按钮
+  （由 `updateHeroInfo()` 放置）。这与上游 v4.0.3 行为一致。
+- 存档槽全满时列表底部没有「新游戏」入口，需要先腾出一个槽。测试时临时
+  `mv files/game7 files/game7_tmp` 腾位，结束后已移回并按 md5 逐个核对（16/16）。
+
+### 剩余待办（按优先级，均需人参与）
+
+1. **随机化窗口实机确认**（见上）
+2. **刘海/打孔适配**：`GameScene` cutout 让位、`HeroSelectScene`/`AlchemyScene`
+   的 `getSafeInsets` 布局——本机居中打孔不触发，MuMu 模拟器 insets=0，
+   只能在真机上看
+3. **血杯献祭改版**（区间伤害 + 死亡概率提示）——设计取舍
+4. **物品 `stats`/`ability_desc` 数值 vs 代码**——量最大，需逐条人工核
+5. 低风险小件：`WndRanking` 金库物品查看按钮、`Healing` 血瓶限流按施放时等级、
+   `SpiritBow.split()`（无调用点）
