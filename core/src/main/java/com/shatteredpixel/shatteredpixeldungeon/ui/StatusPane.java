@@ -80,6 +80,10 @@ public class StatusPane extends Component {
 
 	private boolean large;
 
+	private static final int HUNGER_W_SMALL = 25;
+	private static final int HUNGER_W_LARGE = 60;
+
+	private Image hungerBG;
 	private Image hunger;
 	private Image excessHunger;
 	private BitmapText hungerText;
@@ -154,18 +158,22 @@ public class StatusPane extends Component {
 		add( compass );
 
 		if (large) {
-			hunger = new Image(asset, 0, 112, 64, 9);
-			excessHunger = new Image(asset, 0, 112, 64, 9);
+			hunger = new Image(asset, 0, 112, HUNGER_W_LARGE, 9);
+			excessHunger = new Image(asset, 0, 112, HUNGER_W_LARGE, 9);
 		} else {
-			hunger = new Image(asset, 0, 44, 25, 4);
-			excessHunger = new Image(asset, 0, 44, 25, 4);
+			hunger = new Image(asset, 0, 44, HUNGER_W_SMALL, 4);
+			excessHunger = new Image(asset, 0, 44, HUNGER_W_SMALL, 4);
 		}
-		hunger.color(0xC68749);
-		excessHunger.color(0x00FF00);
+		hungerBG = new Image(hunger);
+		hungerBG.tint(0x000000, 0.55f);
+		add(hungerBG);
+		hunger.tint(0xE4A24A, 0.85f);
+		excessHunger.tint(0x8FD14F, 0.85f);
 		add(hunger);
 		add(excessHunger);
 		hungerText = new BitmapText(PixelScene.pixelFont);
-		hungerText.alpha(0.6f);
+		hungerText.hardlight(0xFFFFFF);
+		hungerText.alpha(0.85f);
 		add(hungerText);
 
 		if (large)  shieldHP = new Image(asset, 0, 112, 128, 9);
@@ -241,8 +249,8 @@ public class StatusPane extends Component {
 
 		bg.x = x + heroPaneExtraWidth;
 		bg.y = y;
-		if (large)  bg.size( 160 + 64, bg.height ); //生命条与饥饿条并列
-		else        bg.size(hpBarMaxWidth+32+27, bg.height ); //生命条右侧追加饥饿条
+		if (large)  bg.size( 160 + HUNGER_W_LARGE + 4, bg.height );
+		else        bg.size(hpBarMaxWidth+32+HUNGER_W_SMALL+6, bg.height );
 
 		avatar.x = bg.x - avatar.width / 2f + 15;
 		avatar.y = bg.y - avatar.height / 2f + 16;
@@ -261,10 +269,12 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = x + 30;
 			hp.y = shieldHP.y = Dot.y = y + 19;
 
-			hunger.x = excessHunger.x = hp.x + hp.width;
-			hunger.y = excessHunger.y = hp.y;
+			hungerBG.x = hp.x + hp.width + 2;
+			hungerBG.y = hp.y;
+			hunger.x = excessHunger.x = hungerBG.x + 1;
+			hunger.y = excessHunger.y = hungerBG.y + 1;
 
-			hungerText.x = hunger.x;
+			hungerText.x = hunger.x + (hunger.width - hungerText.width())/2f;
 			hungerText.y = hunger.y + 1;
 			PixelScene.align(hungerText);
 
@@ -312,11 +322,13 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = hpleft;
 			hp.y = shieldHP.y = Dot.y = y + 2;
 
-			hunger.x = excessHunger.x = hp.x + hp.width + 2;
-			hunger.y = excessHunger.y = hp.y;
+			hungerBG.x = hp.x + hp.width + 2;
+			hungerBG.y = hp.y;
+			hunger.x = excessHunger.x = hungerBG.x + 1;
+			hunger.y = excessHunger.y = hungerBG.y + 1;
 
 			hungerText.scale.set(PixelScene.align(0.5f));
-			hungerText.x = hunger.x + 1;
+			hungerText.x = hunger.x + (hunger.width - hungerText.width())/2f;
 			hungerText.y = hunger.y + (hunger.height - (hungerText.baseLine() + hungerText.scale.y)) / 2f;
 			hungerText.y -= 0.001f;
 			PixelScene.align(hungerText);
@@ -398,24 +410,25 @@ public class StatusPane extends Component {
 			float hungerVal = Dungeon.hero.buff(Hunger.class).full();
 			float maxHunger = Hunger.STARVING;
 			if (hungerVal <= maxHunger) {
-				hunger.scale.x = hungerVal / maxHunger;
-				excessHunger.scale.x = 0;
+				hunger.visible = true;
+				hunger.scale.x = Math.max(0.02f, hungerVal / maxHunger);
+				excessHunger.visible = false;
 			} else {
 				hunger.scale.x = 1;
+				excessHunger.visible = true;
 				float excess = (float) (Math.log(1 + (hungerVal - maxHunger)) / Math.log(1000) / 10);
-				excessHunger.scale.x = Math.min(1, excess);
+				excessHunger.scale.x = Math.max(0.02f, Math.min(1, excess));
 			}
 			String hungerStr = String.valueOf((int) hungerVal);
 			hungerText.text(hungerStr.length() > 7 ? String.format("%.2e", hungerVal) : hungerStr);
 			hungerText.measure();
-			if (large) {
-				hungerText.x = hunger.x + (64 / 2 - Math.round(hungerText.width() / 4) * 2);
-			} else {
-				hungerText.x = hunger.x + (25 / 2 - Math.round(hungerText.width() / 4) * 2);
-			}
+			hungerText.x = hunger.x + (hunger.width - hungerText.width()) / 2f;
+			hungerText.y = hunger.y + (hunger.height - (hungerText.baseLine() + hungerText.scale.y)) / 2f;
+			hungerText.y -= 0.001f;
+			PixelScene.align(hungerText);
 		} else {
-			hunger.scale.x = 0;
-			excessHunger.scale.x = 0;
+			hunger.visible = false;
+			excessHunger.visible = false;
 			hungerText.text("");
 		}
 
