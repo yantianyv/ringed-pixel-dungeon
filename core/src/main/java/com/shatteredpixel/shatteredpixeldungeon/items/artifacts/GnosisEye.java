@@ -62,7 +62,7 @@ public class GnosisEye extends Artifact {
     public boolean skillMode = true;
 
     {
-        image = ItemSpriteSheet.ARTIFACT_BEACON; // 占位图标
+        image = ItemSpriteSheet.GNOSIS_EYE;
 
         levelCap = 0;
         charge = 0;
