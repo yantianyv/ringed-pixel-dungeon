@@ -302,8 +302,12 @@ public class Belongings implements Iterable<Item> {
         ring1 = ring2 = ring3 = ring4 = ring5 = ring6 = null;
     }
 
+    //恢复背包期间为真，供 Item.restoreFromBundle 判断是否回填快捷栏位
+    public static boolean bundleRestoring = false;
+
     public void restoreFromBundle(Bundle bundle) {
 
+        bundleRestoring = true;
         backpack.clear();
         backpack.restoreFromBundle(bundle);
 
@@ -357,6 +361,8 @@ public class Belongings implements Iterable<Item> {
         if (secondWep() != null) {
             secondWep().activate(owner);
         }
+
+        bundleRestoring = false;
     }
 
     public static void preview(GamesInProgress.Info info, Bundle bundle) {

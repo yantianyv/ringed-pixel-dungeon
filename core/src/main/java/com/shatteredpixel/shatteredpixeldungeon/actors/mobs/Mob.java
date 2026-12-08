@@ -1873,7 +1873,6 @@ public abstract class Mob extends Char {
 	public AiState INVESTIGATING = new Investigating();
 	public boolean usingStealthGamePlay = false;
 	public int investigatingTurns = 0;
-	public int previousPos = -1;
 
 	protected class Investigating extends Wandering {
 

@@ -30,6 +30,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Degrade;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Belongings;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
@@ -134,7 +135,7 @@ public String ad_mod = "default";
 
             GameScene.pickUp(this, pos);
             Sample.INSTANCE.play(Assets.Sounds.ITEM);
-            hero.spendAndNext(TIME_TO_PICK_UP);
+            hero.spendAndNext(pickupDelay());
             return true;
 
         } else {
@@ -661,8 +662,8 @@ public String ad_mod = "default";
 		
 		cursed	= bundle.getBoolean( CURSED );
 
-        //only want to populate slot on first load.
-        if (Dungeon.hero == null) {
+        //仅在恢复背包时回填快捷栏位
+        if (Belongings.bundleRestoring) {
             if (bundle.contains(QUICKSLOT)) {
                 Dungeon.quickslot.setSlot(bundle.getInt(QUICKSLOT), this);
             }

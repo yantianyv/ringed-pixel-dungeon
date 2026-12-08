@@ -39,6 +39,13 @@ import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
+import com.shatteredpixel.shatteredpixeldungeon.levels.VaultLevel;
+import com.shatteredpixel.shatteredpixeldungeon.scenes.WelcomeScene;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ImpSprite;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
+import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
+import com.watabou.utils.Callback;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -100,6 +107,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Monk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Snake;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Imp;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CheckedCell;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Flare;
@@ -118,7 +126,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.KindOfWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Stone;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity;
+import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.BloomingRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CapeOfThorns;
@@ -144,6 +154,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfMight;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfDivineInspiration;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.DarkGold;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.DwarfToken;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.OriginGem;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
@@ -330,6 +341,7 @@ public class Hero extends Char {
     private static final String ATTACK = "attackSkill";
     private static final String DEFENSE = "defenseSkill";
     private static final String STRENGTH = "STR";
+    private static final String STR_BONUS = "STR_BONUS";
     private static final String LEVEL = "lvl";
     private static final String EXPERIENCE = "exp";
     private static final String HTBOOST = "htboost";
@@ -348,6 +360,8 @@ public class Hero extends Char {
         bundle.put(DEFENSE, defenseSkill);
 
         bundle.put(STRENGTH, STR);
+        //存下力量加成供运行预览
+        bundle.put(STR_BONUS, STR() - STR);
 
         bundle.put(LEVEL, lvl);
         bundle.put(EXPERIENCE, exp);
@@ -383,6 +397,7 @@ public class Hero extends Char {
     public static void preview(GamesInProgress.Info info, Bundle bundle) {
         info.level = bundle.getInt(LEVEL);
         info.str = bundle.getInt(STRENGTH);
+        info.strBonus = bundle.getInt(STR_BONUS);
         info.exp = bundle.getInt(EXPERIENCE);
         info.hp = bundle.getInt(Char.TAG_HP);
         info.ht = bundle.getInt(Char.TAG_HT);
@@ -663,6 +678,11 @@ public class Hero extends Char {
 
         if (belongings.armor() != null) {
             evasion = belongings.armor().evasionFactor(this, evasion);
+
+            //石刻护甲闪避恒为 0，必定命中
+            if (belongings.armor().hasGlyph(Stone.class, this) && !Stone.testingEvasion()) {
+                return 0;
+            }
         }
 
 		return Math.max(1, Math.round(evasion));
@@ -673,7 +693,7 @@ public class Hero extends Char {
         Combo.ParryTracker parry = buff(Combo.ParryTracker.class);
         if (parry != null) {
             parry.parried = true;
-            if (buff(Combo.class).getComboCount() < 9 || pointsInTalent(Talent.ENHANCED_COMBO) < 2) {
+            if (buff(Combo.class) == null || buff(Combo.class).getComboCount() < 9 || pointsInTalent(Talent.ENHANCED_COMBO) < 2) {
                 parry.detach();
             }
             return Messages.get(Monk.class, "parried");
@@ -758,7 +778,7 @@ public class Hero extends Char {
         if (heroClass != HeroClass.DUELIST
                 && hasTalent(Talent.WEAPON_RECHARGING)
                 && (buff(Recharging.class) != null || buff(ArtifactRecharge.class) != null)) {
-            dmg = Math.round(dmg * 1.025f + (.025f * pointsInTalent(Talent.WEAPON_RECHARGING)));
+            dmg = Math.round(dmg * (1.025f + .025f * pointsInTalent(Talent.WEAPON_RECHARGING)));
         }
 
         if (dmg < 0) {
@@ -1043,6 +1063,40 @@ public class Hero extends Char {
         AttackIndicator.updateState();
 
         GameScene.ready();
+
+        //金库中低血量的一次性告诫
+        if (Dungeon.level instanceof VaultLevel
+                && HP < HT * 0.334f
+                && !Statistics.vaultInjureWarned
+                && SPDSettings.vaultInjureWarns() < 3) {
+            SPDSettings.vaultInjureWarns(SPDSettings.vaultInjureWarns() + 1);
+            Statistics.vaultInjureWarned = true;
+            ShatteredPixelDungeon.runOnRenderThread(new Callback() {
+                @Override
+                public void call() {
+                    String text = Messages.get(EscapeCrystal.class, "injure_warning_1");
+                    if (!Dungeon.level.locked) {
+                        text += "\n\n" + Messages.get(EscapeCrystal.class, "injure_warning_2");
+                    }
+                    text += "\n\n" + Messages.get(EscapeCrystal.class, "injure_warning_3");
+                    GameScene.show(new WndOptions(new ImpSprite(),
+                            Messages.titleCase(Messages.get(Imp.class, "name")),
+                            text,
+                            Messages.get(WelcomeScene.class, "controller_okay")) {
+
+                        @Override
+                        protected void onSelect(int index) {
+                            super.onSelect(index);
+                        }
+
+                        @Override
+                        public void onBackPressed() {
+                            //必须点按钮关闭
+                        }
+                    });
+                }
+            });
+        }
     }
 
     // 中断当前动作
@@ -1119,7 +1173,7 @@ public class Hero extends Char {
 
         } else {
 
-            if (fieldOfView[ch.pos] && getCloser(ch.pos)) {
+            if ((fieldOfView[ch.pos] || Char.hasProp(ch, Property.OBJECT)) && getCloser(ch.pos)) {
 
                 return true;
 
@@ -1200,6 +1254,7 @@ public class Hero extends Char {
                     heap.pickUp();
 
 					if (item instanceof Dewdrop
+							|| (item instanceof DwarfToken && Imp.Quest.mirrorUsed)
 							|| item instanceof TimekeepersHourglass.sandBag
 							|| item instanceof DriedRose.Petal
 							|| item instanceof Key
@@ -1277,8 +1332,14 @@ public class Hero extends Char {
             Heap heap = Dungeon.level.heaps.get(dst);
             if (heap != null && (heap.type != Type.HEAP && heap.type != Type.FOR_SALE)) {
 
-                if ((heap.type == Type.LOCKED_CHEST && Notes.keyCount(new GoldenKey(Dungeon.depth)) < 1)
-                        || (heap.type == Type.CRYSTAL_CHEST && Notes.keyCount(new CrystalKey(Dungeon.depth)) < 1)) {
+                boolean noKey = false;
+                if (heap.type == Type.LOCKED_CHEST) {
+                    noKey = Dungeon.branch != 0 || Notes.keyCount(new GoldenKey(Dungeon.depth)) < 1;
+                } else if (heap.type == Type.CRYSTAL_CHEST) {
+                    noKey = Dungeon.branch != 0 || Notes.keyCount(new CrystalKey(Dungeon.depth)) < 1;
+                }
+
+                if (noKey) {
 
                     GLog.w(Messages.get(this, "locked_chest"));
                     ready();
@@ -1324,10 +1385,26 @@ public class Hero extends Char {
             boolean hasKey = false;
             int door = Dungeon.level.map[doorCell];
 
-            if (door == Terrain.LOCKED_DOOR
+            if (Dungeon.branch != 0) {
+
+                //钥匙对分支楼层无效
+                hasKey = false;
+
+            } else if (door == Terrain.LOCKED_DOOR
                     && Notes.keyCount(new IronKey(Dungeon.depth)) > 0) {
 
                 hasKey = true;
+
+            } else if (door == Terrain.HERO_LKD_DR) {
+
+                if (belongings.getItem(SkeletonKey.class) != null
+                        && !belongings.getItem(SkeletonKey.class).cursed) {
+                    GLog.i(Messages.get(SkeletonKey.class, "locked_with_key"));
+                    ready();
+                    return false;
+                } else {
+                    hasKey = true;
+                }
 
             } else if (door == Terrain.CRYSTAL_DOOR
                     && Notes.keyCount(new CrystalKey(Dungeon.depth)) > 0) {
@@ -1564,7 +1641,9 @@ public class Hero extends Char {
     public void rest(boolean fullRest) {
         spendAndNextConstant(TIME_TO_REST);
         if (hasTalent(Talent.HOLD_FAST)) {
-            Buff.affect(this, HoldFast.class).pos = pos;
+            if (heroClass != HeroClass.WARRIOR || buff(BrokenSeal.WarriorShield.class) != null) {
+                Buff.affect(this, HoldFast.class).pos = pos;
+            }
         }
         if (hasTalent(Talent.PATIENT_STRIKE)) {
             Buff.affect(Dungeon.hero, Talent.PatientStrikeTracker.class).pos = Dungeon.hero.pos;
@@ -2121,15 +2200,15 @@ public class Hero extends Char {
         }
         // 如果存在下一步
         if (step != -1) {
-            // 计算移动速度
-            float delay = 1 / speed();
+            //delay 先按回合计，花费时再除以速度，供竖井判定用真实时长
+            float delay = 1;
             // 如果处于加速状态，则加速
             if (buff(GreaterHaste.class) != null) {
                 delay = 0;
             }
             // 如果踩到虚空，则特殊处理
             if (Dungeon.level.pit[step] && !Dungeon.level.solid[step]
-                    && (!flying || buff(Levitation.class) != null && buff(Levitation.class).detachesWithinDelay(delay))) {
+                    && (!flying || buff(Levitation.class) != null && buff(Levitation.class).detachesWithinDelay(delay / speed()))) {
                 if (!Chasm.jumpConfirmed) {
                     Chasm.heroJump(this);
                     interrupt();
@@ -2165,11 +2244,12 @@ public class Hero extends Char {
             if (subClass == HeroSubClass.FREERUNNER) {
                 Buff.affect(this, Momentum.class).gainStack();
             }
-            // 移动
-            sprite.move(pos, step);
+            // 移动（贴图用旧坐标起跳）
+            int oldPos = pos;
             move(step);
+            sprite.move(oldPos, pos);
             // 处理移动延迟
-            spend(delay);
+            spend(delay / speed());
             justMoved = true;
             // 自动搜索
             search(false);
@@ -2232,7 +2312,7 @@ public class Hero extends Char {
 
             curAction = new HeroAction.Alchemy(cell);
 
-        } else if (fieldOfView[cell] && ch instanceof Mob && (!isInvisibleEnemy(ch) || canAttack(ch))) {
+        } else if (ch instanceof Mob && (fieldOfView[cell] || Char.hasProp(ch, Property.OBJECT)) && (!isInvisibleEnemy(ch) || canAttack(ch))) {
 
             if (((Mob) ch).heroShouldInteract()) {
                 curAction = new HeroAction.Interact(ch);
@@ -2271,7 +2351,10 @@ public class Hero extends Char {
                     curAction = new HeroAction.OpenChest(cell);
             }
 
-        } else if (Dungeon.level.map[cell] == Terrain.LOCKED_DOOR || Dungeon.level.map[cell] == Terrain.CRYSTAL_DOOR || Dungeon.level.map[cell] == Terrain.LOCKED_EXIT) {
+        } else if (Dungeon.level.map[cell] == Terrain.LOCKED_DOOR
+                || Dungeon.level.map[cell] == Terrain.HERO_LKD_DR
+                || Dungeon.level.map[cell] == Terrain.CRYSTAL_DOOR
+                || Dungeon.level.map[cell] == Terrain.LOCKED_EXIT) {
 
             curAction = new HeroAction.Unlock(cell);
 
@@ -2549,6 +2632,18 @@ public class Hero extends Char {
     }
 
     @Override
+    protected synchronized void onRemove() {
+        //与父类一致，但决斗武器充能不销毁，留给排行榜展示
+        for (Buff buff : buffs()) {
+            if (buff instanceof MeleeWeapon.Charger) {
+                Actor.remove(buff);
+            } else {
+                buff.detach();
+            }
+        }
+    }
+
+    @Override
     public void die(Object cause) {
 
         curAction = null;
@@ -2809,16 +2904,35 @@ public class Hero extends Char {
             int doorCell = ((HeroAction.Unlock) curAction).dst;
             int door = Dungeon.level.map[doorCell];
 
-            if (Dungeon.level.distance(pos, doorCell) <= 1) {
+            SkeletonKey.keyRecharge skele = buff(SkeletonKey.keyRecharge.class);
+            SkeletonKey.KeyReplacementTracker keyUseTrack = buff(SkeletonKey.KeyReplacementTracker.class);
+
+            if (skele != null && skele.isCursed() && Random.Int(6) != 0) {
+                GLog.n(Messages.get(this, "key_distracted"));
+                spendAndNext(2 * Key.TIME_TO_UNLOCK);
+                Buff.affect(this, Hunger.class).affectHunger(-4);
+            } else if (Dungeon.level.distance(pos, doorCell) <= 1) {
                 boolean hasKey = true;
-                if (door == Terrain.LOCKED_DOOR) {
+                if (Dungeon.branch != 0) {
+                    hasKey = false;
+                } else if (door == Terrain.LOCKED_DOOR) {
                     hasKey = Notes.remove(new IronKey(Dungeon.depth));
                     if (hasKey) {
+                        if (keyUseTrack != null) {
+                            keyUseTrack.processIronLockOpened();
+                        }
                         Level.set(doorCell, Terrain.DOOR);
                     }
+                } else if (door == Terrain.HERO_LKD_DR) {
+                    hasKey = true;
+                    Level.set(doorCell, Terrain.DOOR);
+                    GLog.i(Messages.get(SkeletonKey.class, "force_lock"));
                 } else if (door == Terrain.CRYSTAL_DOOR) {
                     hasKey = Notes.remove(new CrystalKey(Dungeon.depth));
                     if (hasKey) {
+                        if (keyUseTrack != null) {
+                            keyUseTrack.processCrystalLockOpened();
+                        }
                         Level.set(doorCell, Terrain.EMPTY);
                         Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
                         CellEmitter.get(doorCell).start(Speck.factory(Speck.DISCOVER), 0.025f, 20);
@@ -2840,15 +2954,29 @@ public class Hero extends Char {
         } else if (curAction instanceof HeroAction.OpenChest) {
 
             Heap heap = Dungeon.level.heaps.get(((HeroAction.OpenChest) curAction).dst);
+            SkeletonKey.keyRecharge skele = buff(SkeletonKey.keyRecharge.class);
+            SkeletonKey.KeyReplacementTracker keyUseTrack = buff(SkeletonKey.KeyReplacementTracker.class);
 
-            if (Dungeon.level.distance(pos, heap.pos) <= 1) {
+            if (skele != null && skele.isCursed()
+                    && (heap.type == Type.LOCKED_CHEST || heap.type == Type.CRYSTAL_CHEST)
+                    && Random.Int(6) != 0) {
+                GLog.n(Messages.get(this, "key_distracted"));
+                spend(2 * Key.TIME_TO_UNLOCK);
+                Buff.affect(this, Hunger.class).affectHunger(-4);
+            } else if (Dungeon.level.distance(pos, heap.pos) <= 1) {
                 boolean hasKey = true;
                 if (heap.type == Type.SKELETON || heap.type == Type.REMAINS) {
                     Sample.INSTANCE.play(Assets.Sounds.BONES);
                 } else if (heap.type == Type.LOCKED_CHEST) {
-                    hasKey = Notes.remove(new GoldenKey(Dungeon.depth));
+                    hasKey = Dungeon.branch == 0 && Notes.remove(new GoldenKey(Dungeon.depth));
+                    if (hasKey && keyUseTrack != null) {
+                        keyUseTrack.processGoldLockOpened();
+                    }
                 } else if (heap.type == Type.CRYSTAL_CHEST) {
-                    hasKey = Notes.remove(new CrystalKey(Dungeon.depth));
+                    hasKey = Dungeon.branch == 0 && Notes.remove(new CrystalKey(Dungeon.depth));
+                    if (hasKey && keyUseTrack != null) {
+                        keyUseTrack.processCrystalLockOpened();
+                    }
                 }
 
                 if (hasKey) {

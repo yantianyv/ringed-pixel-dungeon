@@ -43,7 +43,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barkskin;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Berserk;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bless;
-import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfAggression;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Vorpal;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
@@ -106,7 +105,6 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.BigFatFish;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Brute;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.CrystalSpire;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
-import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.YogDzewa;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Elemental;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GnollGeomancer;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Necromancer;
@@ -410,6 +408,7 @@ public abstract class Char extends Actor {
     }
 
     protected static final String POS = "pos";
+    protected static final String PREV_POS = "prev_pos";
     protected static final String TAG_HP = "HP";
     protected static final String TAG_HT = "HT";
     protected static final String TAG_SHLD = "SHLD";
@@ -421,6 +420,7 @@ public abstract class Char extends Actor {
         super.storeInBundle(bundle);
 
         bundle.put(POS, pos);
+        bundle.put(PREV_POS, previousPos);
         bundle.put(TAG_HP, HP);
         bundle.put(TAG_HT, HT);
         bundle.put(BUFFS, buffs);
@@ -432,6 +432,10 @@ public abstract class Char extends Actor {
         super.restoreFromBundle(bundle);
 
         pos = bundle.getInt(POS);
+        //旧档没有 prev_pos，缺省 -1 等同「刚传送落地」，方向侦测走保守分支
+        if (bundle.contains(PREV_POS)) {
+            previousPos = bundle.getInt(PREV_POS);
+        }
         HP = bundle.getInt(TAG_HP);
         HT = bundle.getInt(TAG_HT);
 
@@ -563,17 +567,6 @@ public abstract class Char extends Actor {
                 dmg *= 0.67f;
             }
 
-            //characters influenced by aggression deal 1/2 damage to bosses
-            if (enemy.buff(StoneOfAggression.Aggression.class) != null
-                    && enemy.alignment == alignment
-                    && (Char.hasProp(enemy, Property.BOSS) || Char.hasProp(enemy, Property.MINIBOSS))) {
-                dmg *= 0.5f;
-                //yog-dzewa specifically takes 1/4 damage
-                if (enemy instanceof YogDzewa) {
-                    dmg *= 0.5f;
-                }
-            }
-
             int effectiveDamage = enemy.defenseProc(this, Math.round(dmg));
             //do not trigger on-hit logic if defenseProc returned a negative value
             if (effectiveDamage >= 0) {
@@ -640,8 +633,8 @@ public abstract class Char extends Actor {
 
             if (enemy.isAlive() && enemy.alignment != alignment && prep != null && prep.canKO(enemy)) {
                 enemy.HP = 0;
-                if (enemy.buff(Brute.BruteRage.class) != null) {
-                    enemy.buff(Brute.BruteRage.class).detach();
+                for (Buff b : enemy.buffs(Brute.BruteRage.class)) {
+                    b.detach();
                 }
                 if (!enemy.isAlive()) {
                     enemy.die(this);
@@ -661,8 +654,8 @@ public abstract class Char extends Actor {
                         && !Char.hasProp(enemy, Property.MINIBOSS)
                         && (enemy.HP / (float) enemy.HT) <= 0.4f * ((Hero) this).pointsInTalent(Talent.COMBINED_LETHALITY) / 3f) {
                     enemy.HP = 0;
-                    if (enemy.buff(Brute.BruteRage.class) != null) {
-                        enemy.buff(Brute.BruteRage.class).detach();
+                    for (Buff b : enemy.buffs(Brute.BruteRage.class)) {
+                        b.detach();
                     }
                     if (!enemy.isAlive()) {
                         enemy.die(this);
@@ -704,7 +697,7 @@ public abstract class Char extends Actor {
 
             return true;
 
-        } else {
+        } else if (!Char.hasProp(enemy, Property.OBJECT)) {
 
 			if (enemy.sprite != null){
 				if (hitMissIcon != -1){
@@ -726,7 +719,9 @@ public abstract class Char extends Actor {
 			}
 			
 			return false;
-			
+
+		} else {
+			return false;
 		}
 
 	}
@@ -1139,7 +1134,7 @@ public abstract class Char extends Actor {
 
 		if (HP > 0 && src instanceof Char && ((Char) src).buff(Grim.GrimTracker.class) != null){
 
-            float finalChance = buff(Grim.GrimTracker.class).maxChance;
+            float finalChance = ((Char) src).buff(Grim.GrimTracker.class).maxChance;
             finalChance *= (float) Math.pow(((HT - HP) / (float) HT), 2);
 
             if (Random.Float() < finalChance) {
@@ -1148,21 +1143,24 @@ public abstract class Char extends Actor {
                 HP -= extraDmg;
 
                 sprite.emitter().burst(ShadowParticle.UP, 5);
-                if (!isAlive() && buff(Grim.GrimTracker.class).qualifiesForBadge) {
+                if (!isAlive() && ((Char) src).buff(Grim.GrimTracker.class).qualifiesForBadge) {
                     Badges.validateGrimWeapon();
                 }
             }
         }
 
-        if (HP < 0 && src instanceof Char && alignment == Alignment.ENEMY) {
-            if (((Char) src).buff(Kinetic.KineticTracker.class) != null) {
-                int dmgToAdd = -HP;
+        if (src instanceof Char && ((Char) src).buff(Kinetic.KineticTracker.class) != null) {
+            int dmgToAdd = 0;
+            //命中盟友只消耗蓄伤，不积累
+            if (HP < 0 && alignment != ((Char) src).alignment) {
+                dmgToAdd = -HP;
                 dmgToAdd -= ((Char) src).buff(Kinetic.KineticTracker.class).conservedDamage;
                 dmgToAdd = Math.round(dmgToAdd * Weapon.Enchantment.genericProcChanceMultiplier((Char) src));
-                if (dmgToAdd > 0) {
-                    Buff.affect((Char) src, Kinetic.ConservedDamage.class).setBonus(dmgToAdd);
-                }
-                ((Char) src).buff(Kinetic.KineticTracker.class).detach();
+            }
+            if (dmgToAdd > 0) {
+                Buff.affect((Char) src, Kinetic.ConservedDamage.class).setBonus(dmgToAdd);
+            } else if (((Char) src).buff(Kinetic.ConservedDamage.class) != null) {
+                ((Char) src).buff(Kinetic.ConservedDamage.class).detach();
             }
         }
 
@@ -1502,6 +1500,9 @@ public abstract class Char extends Actor {
     public final void move(int step) {
         move(step, true);
     }
+
+    //used in various bits of gameplay logic to determine the direction of movement
+    protected int previousPos = -1;
 
     //travelling may be false when a character is moving instantaneously, such as via teleportation
     public void move(int step, boolean travelling) {

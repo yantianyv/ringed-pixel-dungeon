@@ -1,0 +1,121 @@
+# 骇客新专精「用户」（大肥鱼）— 在办状态
+
+设计文档：`design/hacker-user.md`（数值 v4）。本文件只跟踪实现进度与遗留。
+
+## 已完成（编译通过，`:core:compileJava` exit 0）
+
+- `actors/mobs/BigFatFish.java`：Mob 主体（5 回合节拍 / 英雄危急插入治愈 / 摸鱼小数账本 / 台词全局冷却 / 复活 CD 触发 / 存档字段）+ 内嵌 `BigFatFishSprite`（0.5 缩放 + 阴影补偿）；基类 `DirectableAlly`：默认跟随、自动开打、可指挥
+- 技能安装三档（替换自水枪/飞踹/摆尾）：+1 工具调用（借武器附魔与伤害加成、用户近战时冻结一回合）、+2 创造模式（气体免疫/漂浮，按回合扣）、+3 数据蒸馏（处决线 50%×层数、距离计价、击杀返 10% 词元）
+- 终端指挥：选空地→蹲守；选英雄→弹窗（跟随/超频）；选敌人→主动骇入锁定目标
+- `PortableTerminal.java`：`tokens` 存档字段、`AC_TOPUP` 添饭（一碗/四碗/全部 + 按档位台词）、`payFishTokens`（一刀切本地推理）、复活 CD 计时（`TerminalCharger`）、`status()`/`info()` 附词元
+- 召唤触发：`Talent.onAttackProc`（协同骇入）、`Char`（僵尸网络）、`BroadcastStorm`（广播风暴）
+- 注册：`HeroSubClass.USER` / `HeroIcon.USER=1012` / `HeroClass.HACKER` 第三槽 / `Talent` 枚举 1244~1246 + `initSubclassTalents` / `Badges.BOSS_SLAIN_3_USER` + 注册表
+- 图标：`talent_icons_ringed.png` 第 244/245/246 帧、`hero_icons_ringed.png` 第 12 帧（程序化绘制，预览 `tools/sprite_lab/_icons_preview.png`）
+- 贴图：`assets/sprites/big_fat_fish.png`（64×64 单帧，来自 `tools/sprite_lab/_fish_64.png`）
+- 文案：`actors_zh/actors`（专精 3 + 天赋 6 + 大肥鱼 50+ 条台词）、`items_zh/items`（添饭 9 条）、`misc_zh/misc`（徽章 2 条）
+
+- 骇客基础机制·崩溃线（全专精）：皇帝的新全息匕首处决「剩余生命上限 < 力量」的敌人（无需已骇入）；判定在 `Char.attack` 伤害结算前，单一「崩溃」显示 + 火花迸散
+- 皇帝的新全息匕首回归普通武器：删 ACC 1.5 / DLY 0.5 / 固定 1~2 伤害与精准成长覆写，快速武器路线：攻速 1.5 倍（DLY 0.667）、伤害 1+lvl ~ 5+2lvl（攻速与崩溃线占特效模）；每刀一次崩溃线/木马转层判定
+## 遗留（按优先级）
+
+1. **手动跑游戏验证**：选用户专精 → 添饭 → 协同骇入召唤 → 观察节拍/治疗/过热降级/复活 CD
+2. **动画帧**：素材只有单帧，run/attack/die 全部复用第 0 帧；需补帧后改 `BigFatFishSprite` 的 frames()
+3. **数值实测校准**：见设计文档「九、待定」——攻击模块倍率、复活 CD 50 回合、摸鱼推理探索升温、台词全局冷却 25 回合
+4. 贴图打磨：鲸尾收腰、发色饱和度（`tools/sprite_lab/gen_big_fat_fish.py` 可重跑）
+
+## 环境备注
+
+- Gradle 8.14.3 发行包此前从未下载完整（`.part` 残留），官方源连接被重置；已通过腾讯镜像下载并放入官方 URL 对应的缓存目录，`gradle-wrapper.properties` 保持官方地址未动。
+
+## 2026-12-07 上游解耦工程（分支 decouple/upstream-hygiene）
+
+- 备份：`backup/pre-decouple-20261207`（已推远端）；工作分支 `decouple/upstream-hygiene`
+- 盘点：fork 基点 v3.2.0（2025-08），上游已到 v4.0.3；名义冲突面 1299 文件中 79% 是版权章噪声，实质 620
+- 版权头退场：790 个纯盖章文件恢复上游原样（分类器 bug 教训：HEAD 中被删除的文件 diff 无 `+++ b/` 锚点会被误判纯印章，诈尸 10 个原版戒指文件，已清除并验证编译）
+- 翻译桶：`messages/ringed/ringed(_zh/_lang).properties` 注册进 prop_files 末位；1569 键行从 vanilla 文案文件迁出（en 550 / zh 544 / 18 语言 ×25）；孤儿 strings_zh.properties（空壳）删除
+- 贴图迁出：RINGED_ITEMS 行 3 物品 + RINGS 区 4 戒指 → `items_ringed.png`（1000+ 索引，`ItemSprite.frame/pick` 分叉）；嵌套 Icons 14 个戒指图标 → `item_icons_ringed.png`（1000+，`ItemSlot` 分叉）；items.png / item_icons.png 迁移区已从上游版恢复（像素级验证）
+- 待实机验证：终端/匕首/碎屏/特殊戒指的贴图显示（APK 已重打）；AGENTS.md 规范已更新但未提交（混有用户既有改动）
+
+## 2026-12-08 上游合并实验（已 abort，数据留档）
+
+- v4.0.3 全量 merge 实测：1022 文件自动合并成功，476 文件冲突共 803 个冲突块
+- 其中 437 个是轻冲突（≤3 块，多数单块）；**重冲突（>3 块）只有 39 个**
+- 重冲突 Top：Hero 28 块、Level 19、items_zh 16、Char 16、StatusPane 13、Mob 10、GameScene 10——深度魔改核心 + vanilla key 文案修改，与解耦盘点预判一致
+- 结论：合并工作量集中在 39 个重文件（预计数天），轻冲突可脚本辅助批解；版权头/翻译/贴图三类噪声已在本分支清零，否则冲突面会再加约 1100
+- 坑：bash 工具超 30s 转后台终端后，长跑 git merge 的终端会被环境杀死且留下 index.lock 尸体与孤儿进程；重试前先 `tasklist | grep git`、清 `.git/index.lock`
+
+## 2026-12-08 v4.0.3 正式合并（decouple/upstream-hygiene）
+
+- 合并提交 `76bdbd1c6`，后续修正 `b7523db62`、`1c14a81b6`；`core`、`SPD-classes`、Android Java 编译均通过
+- 实质合并：深度魔改的 Hero / GameScene / StatusPane / Burning / Frost / Healing / Ghoul / Elemental / DwarfKing 等保留 Ringed 基座；上游小增量的文件取上游；190 个混合文件用 `git merge-file --ours` 保留 Ringed 冲突块并吸收非冲突增量
+- 新接入：v4 DOT 缓存与 Buff.DOTbuff、链式 Item.level、潜行 AI 与存档、蜂群智能、外部文件夹 API、TargetedCell/CheckedCell、金库任务适配；原版 RingOfSharpshooting 的引用映射至 RingOfMagicshooting
+- 贴图：items.png 换用上游新版布局；11 个额外自定义物品/半格戒指迁入 items_ringed.png（现 320×16、18 槽），ItemSpriteSheet 重建并保留全部 Ringed 1000+ 常量；骇客甲 emitter 的 film 直连已修
+- 尚未逐项移植的上游表现/平衡增量：Hero 的 STR 预览与金库受伤警告、GameScene 的其他上游布局增量、元素魔改怪与 Burning/Frost/Healing 的上游数值重写；需试玩后决定是否逐项承接
+- 验证状态：仅编译与资源完整性验证，未做实机回归；重点检查旧存档、金库潜行、元素怪、骇客/大肥鱼、目录页、戒指与自定义物品图标
+- Windows 锁定标准 APK 输出目录时用 `.tmp/init-output.gradle` 把 `:android` 的 buildDir 指向 `output/android-merge`，不要为此提交构建配置改动
+
+## MuMu 直接调试与 UI
+
+- ADB：`C:\Program Files\Netease\MuMuPlayer\shell\adb.exe`，设备 `10.0.2.217:5555`；仓库 asdk 的 adb 初始未发现设备，MuMu 自带 adb 可直接连接
+- 包名：`com.yantianyv.ringedpixeldungeon.debug`；入口：`com.shatteredpixel.shatteredpixeldungeon.android.AndroidLauncher`
+- 已验证：`install -r`、`am force-stop/start`、`input tap`、`exec-out screencap -p`、`logcat`；可直接进行安装→操作→截图回归
+- `6c33059cd`：紧凑 StatusPane 背景宽度从全屏改为 114 逻辑像素，避免透明九宫格的边框横穿屏幕；已在 MuMu 实际安装并截图对比
+
+## 2026-12-08 MuMu 自主实机回归
+
+- 测试前备份：`output/saves-before-merge-test.tar`；测试结束后已恢复 game3/game7，未保留测试击杀、位置或鱼状态
+- 7 个排序槽对应的旧存档全部逐个冷启动加载通过；英雄信息、背包、终端详情、主动瞄准、日志/指南/物品目录、戒指详情、排行榜、徽章、设置、更新记录均通过，操作期间无未捕获异常
+- 一级骇客：沿存档坐标找到老鼠；主动骇入升温 21→25℃，近战命中升温至 26℃并杀死目标；日志无异常
+- 用户：沿 depth11 坐标路径找到蝙蝠，近战触发大肥鱼自动召唤；召唤/战斗台词正常，鱼参与击败蝙蝠；蹲守提示「大肥鱼前往指定位置蹲守」、跟随提示「大肥鱼开始跟随你」均实测；BigFatFish 写入 depth11.dat 并重新加载成功
+- 添饭：0 金币时提示「金币不够添饭了」，无扣费或异常
+- 实机发现并修复：全息匕首误显示青色实体帧（清空 items_ringed 槽1）、终端详情两处句号孤行（缩短 stats/user_stats）、饥饿数字 alpha 0.3→0.6；提交 `c251d46a7`，修正版已安装复验
+- 尚未覆盖：各 BOSS、金库完整任务、鱼死亡/复活 CD、过热边界、创造模式与数据蒸馏的完整战斗循环、长时间稳定性
+
+## 2026-12-08 受控边界回归（测试档已恢复）
+
+- 在原始备份上生成独立测试状态，结束后再次恢复 game3/game7：英雄 pos343、gold0、无自定义 tier3 天赋、tokens0、CD0、fish_died_once=false、场上无鱼
+- 鱼死亡：1HP 鱼与蝙蝠交战，确认死亡；`fish_died_once=true`，CD 两次行动后 50→48，场上鱼移除；继续 50 回合后 CD=0，英雄存活
+- 过热：119℃ 主动骇入后触发「终端过热了」，再次使用直接拒绝，未进入瞄准，无异常
+- +1 工具调用：台词与 buff 正常，tokens 10000→9989（技能 10 + 摸鱼维护 1），ToolCall left9 可存读档；鱼攻击伤害由 10 提升至 18。英雄攻击冻结的完整时序未得到决定性存档证据，不标为通过
+- +2 创造模式：虚空旁获得 `CreativeFlight`，维护词元正常扣除，可存档
+- +3 数据蒸馏：初次 20 层测试因子行动后目标 HP 回到 13，高于 10 阈值，正确不触发；改 40 层后确认落点顺移、消耗 7、吞噬 40 层、击杀与返还 4；另扣摸鱼 1，1000→996，账目一致
+- 临时 RPD_DISTILL 日志已完全移除，干净 APK 重打并安装；工作区无源代码改动
+
+## 2026-12-08 冻结、BOSS 与横竖屏补充回归
+
+- 工具调用冻结取得对照证据：预置 ToolCall left10，英雄近战命中使终端温度增加约 1℃，left 保持 10 且 frozen 已复位；下一次普通等待才降到 9。冻结回合不倒数，机制通过
+- Goo：见 BOSS 台词「会变大？我也想。」正常，鱼与英雄协同击败 Goo，章节结算无异常
+- 强制横屏的主菜单、存档列表、游戏内布局均正常；取消强制横屏后重启恢复竖屏
+- 测试结束后恢复 game3/game7，并额外恢复 badges.dat/rankings.dat，避免保留测试徽章或排行记录
+
+## 2026-12-08 本机调试接口与 UI 修复（当前提交 8a441ec3b）
+
+- 新增 `debug/DebugServer.java`：仅 `Game.version` 含 `-debug` 时监听 `127.0.0.1:8399`，命令经 ADB forward 调用；发布包无入口。脚本 `tools/adb_debug.sh`
+- 常用：`state`、`install 3`、`spawn fish|king`、`fish`、`notice <id>`、`attack <id>`、`damage <id> <n>`、`hacked <id> [n]`、`tokens <n>`、`heat <n>`、`cd <n>`、`hp <n>`、`pos <n>`、`wait [n]`、`save`、`transition <depth> <branch>`
+- 转场必须在 `Game.SceneChangeCallback.afterCreate()` 内 `Dungeon.switchLevel`，否则旧 Tilemap 尺寸会触发 WallBlockingTilemap 越界
+- 修复 `Dungeon.newLevel()` 的 `branch==1` 金库映射、生成期 `Dungeon.level` 绑定与地图刷新防护；`Level.CUSTOM_TERRAIN` 读取判空。金库生成、激光/哨兵/食尸鬼与画面已通过，完整任务未通
+- `StatusPane.java` 改为 v4.0.3 上游基座，保留 Ringed 生命/饥饿双条；`status_pane.png` 同步上游图集，小状态栏 HP 使用 y40、盾牌 y44、经验 y48，不可与旧坐标混用
+- MuMu 截图复验：紧凑状态栏边框不再拉伸，HP 红色、饥饿橙色、经验/等级位置正确；背包、天赋页、存档页、横竖屏无新增错帧
+- 矮人王：鱼召唤、见王台词「得加钱才打。」、战斗伤害及骇入层结算通过；Goo 已通过。Tengu、DM300、Yog 台词与战斗仍待覆盖
+- 最新 APK：`output/ringed-spd4.0.3-debug.apk`；测试后已恢复 game3/game7、badges/rankings 和原始设置 XML
+
+## 2026-12-08 状态栏与饱腹计重构（846e2ff6b）
+
+- `StatusPane` 采用上游 v4.0.3 基座 + 上游 `status_pane.png` 图集，紧凑栏 HP 取 y40、盾牌 y44、经验 y48；旧坐标（y36/y40）会取到错的帧
+- `MenuPane` 改上游固定 31×21 面板与版本号溢出底板；`DangerIndicator` 按左边界定位，面板拉宽时图标不会被推出屏幕
+- 新增 `HungerGauge`：五格点亮表示饱食度占满腹比例，橙色正常、绿色超额、挨饿全灭闪红；溢出用格子下方细线，上限取 `STARVING + max(ShardOfHunger.extraHunger(), 2550)`，大胃王溢出转治疗前后皆落在该线内
+- 大界面缩短血条（`HP_W_LARGE = 128 - HungerGauge.widthFor(true) - 6`）给饱腹计腾位；面板宽度不再扩张
+- 调试接口新增 `satiety <n>`：直接写入饱食度，用于四种状态验收
+- 验收：450 五格橙、250 三格、1000 五格绿+溢出线、0 全灭；大界面与全 UI 模式均正常
+
+## 2026-12-08 上游 v4.0.3 机制补丁回填（冲突排查专项）
+
+合并时 `Hero.java`/`GameScene.java` 基本走了「留我方」，排查发现并补齐以下上游机制（均已实机验证）：
+
+- `Char.java`：补 `previousPos` 字段（存档字段名 `prev_pos`，读取有 contains 判空）+ `move()` 移动时更新——金库潜行方向侦测依赖它，此前恒 -1 导致方向锥判定永不生效；删除上游已移除的挑衅/BOSS 半伤块；`BruteRage` 改循环清除；`attack()` 末分支加 `Property.OBJECT` 排除；`Grim` 追踪器改从攻击方读、`Kinetic` 蓄伤改「命中盟友只耗不积」
+- `Hero.java`：17 块回填，含 STR_BONUS 存档、石刻护甲必中、Combo 格挡空指针、WEAPON_RECHARGING 公式、HOLD_FAST 战士护盾限制、金库低血警告（`Statistics.vaultInjureWarned` + `SPDSettings.vault_injure_warns`，实机触发确认 counter=1）、OBJECT 追击/交互、HERO_LKD_DR 反锁门、分支楼层钥匙无效、骷髅钥匙分心（key_distracted）、`onRemove` 保留决斗充能
+- `GameScene.java`：mob 可见性改 `visibleOutOfFFOV || heroFOV`（金库镜子/令牌门出视野后不再消失，旧 Mimic 分支删除）；`add(Mob, delay)` 补整回合顺延 `spendToWhole` 与 scene 判空；点自己提示改「取消」
+- `Item.pickupDelay()`：`Item`/`Gold`/`DriedRose`/`TimekeepersHourglass`/`MissileWeapon` 六处统一（回旋镖回收中拾取 0 费时）；快捷栏回填改 `Belongings.bundleRestoring` 标志
+- 有意保留的 Ringed 差异（不跟随上游）：`RingOfKungfu.armedDamageBonus(this)` 不加上游武器档位缩放、`RingOfDefender` 替代 `RingOfTenacity`、`WallBlockingTilemap` 旧遮挡（上游 v4 的 `WallOcclusionTilemap` 视觉机制未移植，如需跟随需整块替换并做视觉验收）、`INSET_LRG` 刘海 inset 未接
+- ADB 还原踩坑：设备 toybox tar 解包失败，须本地解包后逐文件 `run-as <pkg> sh -c 'cat /data/local/tmp/x > files/...'`（重定向必须落在 sh -c 里面，否则被外层 shell 在 / 下执行）；还原后必须 md5 逐文件比对，`mkdir 失败 && cat` 短路会造成假还原
+- 实机回归通过：洞穴场景骇入/攻击/召唤/存读档、金库转场与冷启动读档、金库怪移动、OBJECT 攻击、低血警告触发，全程无 FATAL

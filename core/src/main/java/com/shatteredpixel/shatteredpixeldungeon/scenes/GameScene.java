@@ -980,7 +980,7 @@ public class GameScene extends PixelScene {
 
     private synchronized void addMobSprite(Mob mob) {
         CharSprite sprite = mob.sprite();
-        sprite.visible = Dungeon.level.heroFOV[mob.pos];
+        sprite.visible = sprite.visibleOutOfFFOV || Dungeon.level.heroFOV[mob.pos];
         mobs.add(sprite);
         sprite.link(mob);
         sortMobSprites();
@@ -1094,8 +1094,13 @@ public class GameScene extends PixelScene {
 
     public static void add(Mob mob, float delay) {
         Dungeon.level.mobs.add(mob);
-        scene.addMobSprite(mob);
-        Actor.addDelayed(mob, delay);
+        //部分回合中途登场的怪顺延到整回合再行动
+        delay = (float) Math.ceil(Actor.now() + delay) - Actor.now();
+        if (scene != null) {
+            scene.addMobSprite(mob);
+            Actor.addDelayed(mob, delay);
+            mob.spendToWhole();
+        }
     }
 
     public static void add(EmoIcon icon) {
@@ -1439,12 +1444,7 @@ public class GameScene extends PixelScene {
         if (scene != null) {
             for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
                 if (mob.sprite != null) {
-                    if (mob instanceof Mimic && mob.state == mob.PASSIVE && ((Mimic) mob).stealthy() && Dungeon.level.visited[mob.pos]) {
-                        //mimics stay visible in fog of war after being first seen
-                        mob.sprite.visible = true;
-                    } else {
-                        mob.sprite.visible = Dungeon.level.heroFOV[mob.pos];
-                    }
+                    mob.sprite.visible = mob.sprite.visibleOutOfFFOV || Dungeon.level.heroFOV[mob.pos];
                 }
                 if (mob instanceof Ghoul) {
                     for (Ghoul.GhoulLifeLink link : mob.buffs(Ghoul.GhoulLifeLink.class)) {
@@ -1907,7 +1907,7 @@ public class GameScene extends PixelScene {
             if (objects.isEmpty()) {
                 textLines.add(0, Messages.get(GameScene.class, "go_here"));
             } else if (objects.get(0) instanceof Hero) {
-                textLines.add(0, Messages.get(GameScene.class, "go_here"));
+                textLines.add(0, Messages.get(GameScene.class, "cancel"));
             } else if (objects.get(0) instanceof Mob) {
                 if (((Mob) objects.get(0)).alignment != Char.Alignment.ENEMY) {
                     textLines.add(0, Messages.get(GameScene.class, "interact"));
