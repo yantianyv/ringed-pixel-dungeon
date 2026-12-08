@@ -167,3 +167,20 @@
 **合成规则（复用于将来的拆分）**：以我方为底，仅补入「我方该帧全透明、上游有内容」的帧。
 - 一般图集（怪物/地形）：补入＝救回丢失的动画帧，必须补
 - 整块替换型（如标题 logo）：不补，否则两套 logo 叠在一起
+
+## 2026-12-08 合并漏注册排查（22bd320e1）
+
+症状：上游新增内容「类在、文案在、贴图在，但游戏里永远见不到」。根因是合并时取 Ringed 基座的文件里，注册数组是 Ringed 的旧版本。
+
+已修：
+- **骷髅钥匙**（v3.3 新增神器）不在 `Generator.ARTIFACT.classes` → 一局都见不到。补入并把旧档概率迁移改成上游写法（落位 9）
+- **裂纹窥镜**（v4 新增饰品）同样漏注册；**遗忘碎片**按 `85b7380ba` 的设计保持被饥饿碎片替换，不回流
+- **四张 v4 附魔**（剧毒/邪祟/斩首/结晶）与**两个诅咒**（加压/奇妙）：类与上游逐字节一致，但没进 `Weapon.Enchantment` 的 common/uncommon/rare/curses 数组
+- **金库防护 4 处**（`Artifact.doEquip`、`Burning`、`Frost`、`HighGrass`、`DriedRose`）：金库内禁装神器/物品不烧/药剂不碎/禁装扮幽灵/草地种子降为三分之一
+- **转屏保留物品选择**：`GameScene.saveWindows/restoreWindows` + `WndBag.getSelector` + `InventoryPane.getSelector`
+
+自查口径（以后每次合并后跑一遍）：
+1. `git diff --name-status --diff-filter=A v旧 v新` 列出上游新增文件，逐个确认已注册
+2. 解析两侧所有 `X.classes = new Class<?>[]{...}`，键必须带前缀（只写 `classes` 会让所有类别撞成同一个键，漏报）
+3. 反查「我方存在但全仓库无引用」的类（本轮 14 个，除 `WallOcclusionTilemap` 外上游同样未引用）
+4. 对每个两侧都有的文件，比对「上游提到而我方同文件没提到的类名」，可发现被删掉的接线
