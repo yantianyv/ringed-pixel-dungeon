@@ -1869,6 +1869,60 @@ public abstract class Mob extends Char {
         heldAllies.clear();
     }
 
+	//潜行玩法下怪是隐形的，移动时留一个逐渐消失的残影，否则玩家完全无法判断它在哪
+	CharSprite movementShadow;
+	AlphaTweener shadowFade;
+
+	@Override
+	public void move(int step, boolean travelling) {
+		int from = pos;
+		super.move(step, travelling);
+		if (usingStealthGamePlay
+				&& travelling
+				&& sprite != null
+				&& !sprite.visible
+				&& Dungeon.level.distance(pos, Dungeon.hero.pos) <= 6){
+			if (!Dungeon.level.visited[pos] && !Dungeon.level.mapped[pos]){
+				//also reveal this cell in the fog of war if it's within a 6 tile path
+				PathFinder.buildDistanceMap(Dungeon.hero.pos, Dungeon.level.passable, 6);
+				if (PathFinder.distance[pos] != Integer.MAX_VALUE) {
+					Dungeon.level.visited[pos] = true;
+					GameScene.updateFog(pos, 1);
+				}
+			}
+			//if we don't have a shadow, or it was removed from the scene (e.g. from scene reset)
+			if (movementShadow == null || movementShadow.parent == null){
+				movementShadow = sprite();
+				sprite.parent.add(movementShadow);
+			}
+			movementShadow.point(DungeonTilemap.raisedTileCenterToWorld(from));
+			movementShadow.x -= movementShadow.width()/2f;
+			movementShadow.y -= movementShadow.height()/2f;
+			movementShadow.move(from, pos);
+			movementShadow.alpha(sprite.alpha());
+			if (shadowFade == null){
+				shadowFade = new AlphaTweener( movementShadow, 0, 1 ) {
+					@Override
+					protected void updateValues(float progress) {
+						if (sprite.visible){
+							elapsed = progress = 1;
+						}
+						progress = (float)Math.pow(progress, 2); //alpha fades slowly then quickly
+						super.updateValues(progress);
+					}
+
+					@Override
+					protected void onComplete() {
+						shadowFade = null;
+					}
+				};
+				sprite.parent.add(shadowFade);
+			} else {
+				shadowFade.elapsed = 0;
+			}
+		}
+	}
+
 	//上游 v4 潜行玩法（矮人金库）：金库怪调用
 	public AiState INVESTIGATING = new Investigating();
 	public boolean usingStealthGamePlay = false;

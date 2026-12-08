@@ -402,6 +402,43 @@ public class Toolbar extends Component {
         });
         btnInventory.icon(160, 0, 16, 16);
 
+        //隐藏按钮：非全界面下按下袋子快捷键时直接打开对应袋子（没有这组按钮时 F1~F5 无响应）
+        if (SPDSettings.interfaceSize() != 2) {
+            for (int i = 1; i <= 5; i++) {
+                final int index = i;
+                add(new Button() {
+                    @Override
+                    protected void onClick() {
+                        if (Dungeon.hero != null && Dungeon.hero.ready && !GameScene.cancel()) {
+                            ArrayList<Bag> bags = Dungeon.hero.belongings.getBags();
+                            if (index <= bags.size()) {
+                                GameScene.show(new WndBag(bags.get(index - 1)));
+                            } else {
+                                GameScene.show(new WndBag(Dungeon.hero.belongings.backpack));
+                            }
+                        }
+                    }
+
+                    @Override
+                    public GameAction keyAction() {
+                        switch (index) {
+                            case 2:
+                                return SPDAction.BAG_2;
+                            case 3:
+                                return SPDAction.BAG_3;
+                            case 4:
+                                return SPDAction.BAG_4;
+                            case 5:
+                                return SPDAction.BAG_5;
+                            case 1:
+                            default:
+                                return SPDAction.BAG_1;
+                        }
+                    }
+                });
+            }
+        }
+
         //hidden button for inventory selector keybind
         add(new Button() {
             @Override

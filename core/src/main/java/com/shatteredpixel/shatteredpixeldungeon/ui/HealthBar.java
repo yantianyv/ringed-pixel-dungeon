@@ -34,6 +34,7 @@ public class HealthBar extends Component {
     private static final int COLOR_SHLD = 0xFFFFFFFF;
     private static final int COLOR_DIVIDER = 0xFF888888;
     private static final int COLOR_LOST = 0xFF666666; // 骇入削减的生命上限（灰色）
+    private static final int COLOR_DOT = 0x66000000; // 即将受到的持续伤害，压在上面的暗色段
 
     private static final int HEIGHT = 2;
     private static final int SEGMENT_SIZE = 10;
@@ -43,10 +44,12 @@ public class HealthBar extends Component {
     private ColorBlock Lost;
     private ColorBlock Shld;
     private ColorBlock Hp;
+    private ColorBlock Dot;
     private ArrayList<ColorBlock> dividers = new ArrayList<>();
 
     private float health;
     private float shield;
+    private float incomingDOT;
     private float lost;
     private int maxHP;
     private int lastMaxHP = 0; // 缓存上一次的Max HP
@@ -66,14 +69,17 @@ public class HealthBar extends Component {
         Hp = new ColorBlock(1, 1, COLOR_HP);
         add(Hp);
 
+        Dot = new ColorBlock(1, 1, COLOR_DOT);
+        add(Dot);
+
         height = HEIGHT;
     }
 
     @Override
     protected void layout() {
         // 更新血条背景和前景位置
-        Bg.x = Shld.x = Hp.x = x;
-        Bg.y = Shld.y = Hp.y = y;
+        Bg.x = Shld.x = Hp.x = Dot.x = x;
+        Bg.y = Shld.y = Hp.y = Dot.y = y;
 
         Bg.size(width, height);
 
@@ -84,6 +90,10 @@ public class HealthBar extends Component {
         }
         Shld.size(width * (float) Math.ceil(shield * pixelWidth) / pixelWidth, height);
         Hp.size(width * (float) Math.ceil(health * pixelWidth) / pixelWidth, height);
+
+        Dot.size(width * (float) Math.ceil(incomingDOT * pixelWidth) / pixelWidth, height);
+        Dot.scale.x = Math.min(Dot.scale.x, Shld.scale.x); //暗色段不能超出实际可承受的血量
+        Dot.x += Shld.width() - Dot.width();
 
         // 灰色段贴齐血条右端，保证血条单位长度代表的血量稳定
         float lostWidth = width * (float) Math.ceil(lost * pixelWidth) / pixelWidth;
@@ -146,8 +156,13 @@ public class HealthBar extends Component {
     }
 
     public void level(float health, float shield) {
+        level(health, shield, 0f);
+    }
+
+    public void level(float health, float shield, float DOT) {
         this.health = health;
         this.shield = shield;
+        this.incomingDOT = DOT;
         layout();
     }
 
@@ -164,6 +179,6 @@ public class HealthBar extends Component {
         this.maxHP = (int) max;
         this.lost = lostHP / max;
 
-        level(health / max, (health + shield) / max);
+        level(health / max, (health + shield) / max, c.incomingDOT() / max);
     }
 }
