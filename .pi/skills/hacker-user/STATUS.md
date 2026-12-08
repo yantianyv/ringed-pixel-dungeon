@@ -251,3 +251,14 @@
 | `SpiritBow.split()` | 有覆写 | 无 | 无人调用，暂不影响 |
 
 其它确认过无需动的：`AlchemyScene` 的 inset 属同一族；`Badges` 新增徽章常量我方齐全；`RingOfEnergy` 的 `CHRG_FACTOR` 属 Ringed 削弱且文案同步。
+
+## 2026-12-08 饥饿碎片专属图标（03e0b2319）
+
+`ShardOfHunger` 的 `image` 一直复用了 `OBLIVION_SHARD`（黑色邪能碎片），与文案「炼金烹煮后变成烤肉」不符。现在 `items_ringed.png` 第 18 槽（索引 `RINGED_ITEMS+18` = `SHARD_OF_HUNGER`）有独立图标，`assignRingedItemRect(SHARD_OF_HUNGER, 7, 14)`，`rect` 高度与遗忘碎片一致。
+
+- 生成脚本：`tools/sprite_lab/gen_hunger_shard.py`（写入前校验目标槽全透明，非空即 `SystemExit`）
+- ringed 物品图集 320×16 = 20 槽，**19 号槽仍空闲**，下一个需要独立图标的物品可以直接用 `RINGED_ITEMS+19`
+
+顺带核对：Ringed 独有物品类的 `image` 里还有两处借用上游图标，判断为可接受/待定
+- `NanBeiLvDou`（南北绿豆，投掷豆）用 `SEED_SUNGRASS` —— 语义相符，可保留
+- `GnosisEye`（灵知之眼）用 `ARTIFACT_BEACON`（劳埃德信标）—— 语义存疑，若要独立图标用 19 号槽
