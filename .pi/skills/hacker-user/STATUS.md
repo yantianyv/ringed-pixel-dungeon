@@ -147,4 +147,23 @@
 - 缺失资源：解析 `Assets.java` 常量 → 校验磁盘文件存在；再反查代码引用但未定义的常量
 - 索引一致性：解析 `Icons`/`BuffIndicator`/`ItemSpriteSheet.Icons` 常量求值后比对上游
 
-已知仍在共享图集里的 Ringed 美术（无坐标冲突，纯美术替换/空白区追加）：`avatars.png`（第 7 个骇客头像，上游空位）、`banners.png`、`menu_button.png`、`amulet/duelist/yog/slime/succubus/shopkeeper/crystal_spire.png`。如需彻底独立，需逐类改成 `*_ringed.png` 并在对应 Sprite 里切贴图
+**已完成彻底拆分（6a21d86db）：共享图集与上游 v4.0.3 逐像素一致，18 张 ringed 图集独立。**
+
+| 共享（已还原上游） | Ringed 独立图集 | 使用点 |
+|---|---|---|
+| terrain_features.png | terrain_features_ringed.png | TerrainFeaturesTilemap、PrisonBossLevel |
+| banners.png | banners_ringed.png | BannerSprites（标题 logo） |
+| menu_button.png | menu_button_ringed.png | MenuPane ×3、KeyDisplay |
+| status_pane.png | status_pane_ringed.png | StatusPane、HungerGauge |
+| amulet.png | amulet_ringed.png | AmuletScene |
+| avatars.png | avatars_ringed.png | SurfaceScene |
+| duelist.png | duelist_ringed.png | HeroClass |
+| shopkeeper.png | shopkeeper_ringed.png | ShopkeeperSprite |
+| succubus.png | succubus_ringed.png | SuccubusSprite |
+| yog.png | yog_ringed.png | YogSprite |
+
+拆分时发现 `terrain_features.png` 只有 128 高（上游 256），上游 v4 的高草/耕地特性全在缺失的下半张，而地形特性代码与上游完全一致 → 索引 128+ 越界。合成时补入 81 帧。
+
+**合成规则（复用于将来的拆分）**：以我方为底，仅补入「我方该帧全透明、上游有内容」的帧。
+- 一般图集（怪物/地形）：补入＝救回丢失的动画帧，必须补
+- 整块替换型（如标题 logo）：不补，否则两套 logo 叠在一起
