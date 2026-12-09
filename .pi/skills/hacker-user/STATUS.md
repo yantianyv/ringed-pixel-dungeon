@@ -508,3 +508,21 @@ ChangesScene 附 changesSelected）——盲点坐标验证 UI 的时代结束�
 `windows`（场景成员类名）、`msg <类> <key>`（文案解析结果）、`buffs`（英雄身上每个
 buff 的 icon/name/desc）、`infobuff <类>`（打开该 buff 说明窗）、`bufficon <类>`
 （打印图标帧矩形与 texture 尺寸）——图标类问题直接看 rect 与 texture 是否匹配。
+
+## 2026-12-09 存档事故复盘：adb shell 会改二进制
+
+**事故**：给模拟器备份存档时用了 `adb shell "run-as $PKG cat 文件" > 本地`，还原时又把它写回。
+结果 6 个存档全部 `ZipException: invalid distance too far back`，`GamesInProgress.check()`
+吞掉异常返回 null，存档在选择列表里凭空消失（文件其实都在，大小也对）。
+
+**根因**：`adb shell` 走 pty，会把二进制里的 `0x0A` 改写成 `0x0D 0x0A`。备份从第一步就是坏的，
+还原时还把 md5 校验「通过」了——因为两边同样是坏文件。
+
+**修法（已验证）**：`\r\n → \n` 逆向还原，108 个文件里 105 个修回、2 个本来就正常、
+1 个（game7/game.dat 被 force-stop 截断成 1 字节）改从更早的快照恢复。设备端 7 个档全部
+重新出现在选择列表，`ZipException` 归零。
+
+**规矩（硬性）**：
+- 二进制文件只走 `adb exec-out cat`（无 pty）或 `adb pull` / `adb push`，**禁止** `adb shell cat`
+- 还原后必须做**内容级**校验（`gzip -t` 或本地 gzip 解压），md5 相等只证明两边一样坏
+- `am force-stop` 可能截断正在写的存档：测试结束先 `save` 或走游戏内退出，再停进程
