@@ -484,3 +484,27 @@ ChangesScene 附 changesSelected）——盲点坐标验证 UI 的时代结束�
 字符串（INDEV/BETA/-debug）、版本码（versionCode）、构建类型接线
 （debug/release 各挂哪个 service 模块）。新增任何依赖构建身份的判断，
 先确认本仓库的构建产物里那个字段长什么样。
+
+## 2026-12-09 状态图标换图集 + buff 文案补齐（c6114bd0e）
+
+**现象**：点神之眼儿的元素能量图标，弹出的说明窗里没有图标，取而代之是一整块
+4×5 的图标网格，标题和正文都是 NO TEXT。
+
+**根因一（外观）**：`BuffIcon.refresh(int)` 的 1000+ 分流只换了 `TextureFilm`，
+没换 `Image.texture`。`Image.frame(RectF)` 收的是 UV **比例**，按当前 texture 解析，
+于是「ringed 图集第 4 格」的 UV 落到了 vanilla 图集的最后一列 —— 打成
+64×128 像素的一块。修复：两个分支都显式 `texture(...)` 切换图集。
+
+**根因二（文案）**：`GnosisEye.EnergyTracker`（内部类）没有任何 name/desc 键
+→ `Messages.get(this,"name")` 落到 `...gnosiseye$energytracker.name` 缺失。
+已补 `items.artifacts.gnosiseye$energytracker.name/desc`（元素能量）。
+顺带补 `cheat.name/desc`、给 `BroadcastStorm.Storm` 补 `name()`（它只覆写了
+`toString()`，而说明窗走的是 `name()`）。
+
+**口径**：`BuffIndicator.NONE = 127`。`buffs` 命令里 icon=127 的 buff 不进状态栏，
+其 NO TEXT 不可见，不必补文案；只有 icon != 127 的才需要。
+
+**调试命令新增**（`tools/adb_debug.sh` 可扩展）：`scene`（场景类名，ChangesScene 带 tab）、
+`windows`（场景成员类名）、`msg <类> <key>`（文案解析结果）、`buffs`（英雄身上每个
+buff 的 icon/name/desc）、`infobuff <类>`（打开该 buff 说明窗）、`bufficon <类>`
+（打印图标帧矩形与 texture 尺寸）——图标类问题直接看 rect 与 texture 是否匹配。
