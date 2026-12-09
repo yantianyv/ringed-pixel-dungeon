@@ -44,7 +44,6 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
-import com.watabou.noosa.Image;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.GameMath;
 
@@ -277,23 +276,26 @@ public class GnosisEye extends Artifact {
 
     public class EnergyTracker extends ArtifactBuff {
 
+        //the bar icon doubles as a "burst ready" prompt: hidden while energy is still building,
+        //shown once a burst can actually be released
         @Override
         public int icon() {
-            return BuffIndicator.GNOSIS_EYE;
+            GnosisEye eye = target instanceof Hero ? getHeroGnosisEye((Hero) target) : null;
+            return eye != null && eye.isFull() ? BuffIndicator.GNOSIS_EYE : BuffIndicator.NONE;
         }
 
+        //burst effects differ per infused wand, so name the one currently in the staff
         @Override
-        public void tintIcon(Image icon) {
-            icon.hardlight(0.5f, 0.8f, 1f);
-        }
-
-        @Override
-        public String iconTextDisplay() {
-            GnosisEye eye = getHeroGnosisEye((Hero) target);
-            if (eye != null) {
-                return Messages.decimalFormat("#", eye.energy());
+        public String desc() {
+            String desc = Messages.get(this, "desc");
+            Wand wand = target instanceof Hero ? getStaffWand((Hero) target) : null;
+            if (wand != null) {
+                String burst = Messages.get(GnosisEye.class, "burst_" + wand.getClass().getSimpleName().toLowerCase());
+                if (!burst.equals(Messages.NO_TEXT_FOUND)) {
+                    desc += "\n\n" + Messages.get(GnosisEye.class, "burst_prefix") + burst;
+                }
             }
-            return super.iconTextDisplay();
+            return desc;
         }
 
         @Override

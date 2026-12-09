@@ -200,6 +200,19 @@ public final class DebugServer {
             }
             return sb.length() == 0 ? "no windows" : sb.toString();
         }
+        if (cmd.equals("loadslot")) {
+            int slot = Integer.parseInt(parts[1]);
+            if (com.shatteredpixel.shatteredpixeldungeon.GamesInProgress.check(slot) == null) {
+                return "slot " + slot + " empty or invalid";
+            }
+            com.shatteredpixel.shatteredpixeldungeon.GamesInProgress.curSlot = slot;
+            Dungeon.hero = null;
+            Dungeon.daily = Dungeon.dailyReplay = false;
+            com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator.clearAction();
+            InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;
+            ShatteredPixelDungeon.switchScene(InterlevelScene.class);
+            return "loading slot " + slot;
+        }
         if (cmd.equals("scene")) {
             String s = Game.scene() == null ? "no scene" : Game.scene().getClass().getName();
             if (Game.scene() instanceof ChangesScene) s += " tab=" + ChangesScene.changesSelected;
@@ -208,6 +221,13 @@ public final class DebugServer {
         Hero hero = Dungeon.hero;
         if (hero == null) return "no hero";
         switch (cmd) {
+            case "eye": {
+                com.shatteredpixel.shatteredpixeldungeon.items.artifacts.GnosisEye eye =
+                        hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.GnosisEye.class);
+                if (eye == null) return "no gnosis eye";
+                eye.setEnergy(Float.parseFloat(parts[1]));
+                return "energy=" + eye.energy() + " full=" + eye.isFull();
+            }
             case "bufficon": {
                 for (com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff b : hero.buffs()) {
                     if (b.getClass().getSimpleName().equalsIgnoreCase(parts[1])) {
