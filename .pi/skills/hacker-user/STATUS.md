@@ -536,3 +536,7 @@ buff 的 icon/name/desc）、`infobuff <类>`（打开该 buff 说明窗）、`b
 **推论（已写进规矩）**：`am force-stop` 落在写盘瞬间就会把存档截成 0~1 字节，而且是
 静默的——文件还在、大小不对也不报错，直到下次读档才暴露。测试结束一律先 `save`
 或走游戏内退出。
+
+**工具**：`tools/adb_saves.sh backup | restore <tar> | verify`。备份/还原全程 `exec-out`
+与 `push`，校验用 gzip 解压而不是 md5。测试机（MuMu）上的存档可以随便折腾，出事就
+`restore .tmp/saves/<时间戳>.tar`。当前 109 个 .dat 全部校验通过。
