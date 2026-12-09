@@ -44,7 +44,9 @@ public class MobSpawner extends Actor {
 
         if (Dungeon.level.mobCount() < Dungeon.level.mobLimit()) {
 
-            if (Dungeon.level.spawnMob(12)) {
+            //决斗能力进行中不刷怪，否则会打断 1v1
+            if (Dungeon.hero.buff(Challenge.DuelParticipant.class) == null
+                    && Dungeon.level.spawnMob(12)) {
                 spend(Dungeon.level.respawnCooldown());
             } else {
                 //try again in 1 turn
