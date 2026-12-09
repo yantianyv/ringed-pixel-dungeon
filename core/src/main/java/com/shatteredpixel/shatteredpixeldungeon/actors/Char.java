@@ -1524,6 +1524,11 @@ public abstract class Char extends Actor {
             Door.leave(pos);
         }
 
+        if (travelling){
+            previousPos = pos;
+        } else {
+            previousPos = -1;
+        }
         pos = step;
 
         if (this != Dungeon.hero) {

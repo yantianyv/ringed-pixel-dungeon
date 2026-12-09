@@ -627,6 +627,8 @@ public class InventoryPane extends Component {
                 PointF mousePos = PointerEvent.currentHoverPos();
                 mousePos = camera.screenToCamera((int) mousePos.x, (int) mousePos.y);
                 r.setPos(mousePos.x - 3, mousePos.y - 3);
+                r.setChildWindowOffset(new Point((int) centerX() - camera().width / 2,
+                        (int) centerY() - camera().height / 2));
             } else {
                 //do nothing
             }
@@ -699,6 +701,10 @@ public class InventoryPane extends Component {
         protected void onClick() {
             super.onClick();
             GameScene.cancel();
+            if (parent != null && !parent.visible) {
+                //面板隐藏时点袋按钮，直接把物品栏弹回来
+                GameScene.toggleInvPane();
+            }
             lastBag = bag;
             refresh();
         }

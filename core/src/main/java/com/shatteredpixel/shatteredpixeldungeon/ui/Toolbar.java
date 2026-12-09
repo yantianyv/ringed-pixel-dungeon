@@ -505,6 +505,9 @@ public class Toolbar extends Component {
                                 if (b.armor() != null) {
                                     items.add(0, b.armor());
                                 }
+                                if (b.secondWep() != null) {
+                                    items.add(0, b.secondWep());
+                                }
                                 if (b.weapon() != null) {
                                     items.add(0, b.weapon());
                                 }

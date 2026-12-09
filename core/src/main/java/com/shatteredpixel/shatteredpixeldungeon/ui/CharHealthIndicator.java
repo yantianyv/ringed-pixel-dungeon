@@ -60,8 +60,8 @@ public class CharHealthIndicator extends HealthBar {
             x = sprite.x + sprite.width() / 6f;
             y = sprite.y - 2;
             level(target);
-            // 被骇入（生命上限被削减）时也显示血条，方便观察骇入进度
-            visible = target.HP < target.HT || target.shielding() > 0
+            // 被骇入（生命上限被削减）时也显示血条，方便观察骇入进度；正在承受持续伤害时同样显示
+            visible = target.HP < target.HT || target.shielding() > 0 || target.incomingDOT() > 0
                     || (target.buff(Hacked.class) != null
                             && !target.properties().contains(Char.Property.BOSS));
         } else {
@@ -70,7 +70,7 @@ public class CharHealthIndicator extends HealthBar {
     }
 
     public void target(Char ch) {
-        if (ch != null && ch.isAlive() && ch.isActive() && target.buff(Invisibility.class) != null) {
+        if (ch != null && ch.isAlive() && ch.isActive()) {
             target = ch;
         } else {
             target = null;
