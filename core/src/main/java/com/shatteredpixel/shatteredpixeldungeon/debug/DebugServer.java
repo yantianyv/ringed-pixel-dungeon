@@ -48,6 +48,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.PortableTerminal;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.ChangesScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.InterlevelScene;
@@ -181,6 +182,24 @@ public final class DebugServer {
     private static String command(String line) throws Exception {
         String[] parts = line.split("\\s+");
         String cmd = parts[0].toLowerCase(Locale.ROOT);
+        if (cmd.equals("msg")) {
+            Class<?> cls = Class.forName(parts[1].startsWith("com.") ? parts[1]
+                    : "com.shatteredpixel.shatteredpixeldungeon." + parts[1]);
+            return Messages.get(cls, parts[2]);
+        }
+        if (cmd.equals("windows")) {
+            StringBuilder sb = new StringBuilder();
+            if (Game.scene() != null) {
+                java.util.List<com.watabou.noosa.Gizmo> mem = new java.util.ArrayList<>();
+                java.lang.reflect.Field f = com.watabou.noosa.Group.class.getDeclaredField("members");
+                f.setAccessible(true);
+                for (Object o : (java.util.List<?>) f.get(Game.scene())) mem.add((com.watabou.noosa.Gizmo) o);
+                for (com.watabou.noosa.Gizmo g : mem) {
+                    sb.append(g.getClass().getSimpleName()).append("\n");
+                }
+            }
+            return sb.length() == 0 ? "no windows" : sb.toString();
+        }
         if (cmd.equals("scene")) {
             String s = Game.scene() == null ? "no scene" : Game.scene().getClass().getName();
             if (Game.scene() instanceof ChangesScene) s += " tab=" + ChangesScene.changesSelected;
@@ -189,6 +208,40 @@ public final class DebugServer {
         Hero hero = Dungeon.hero;
         if (hero == null) return "no hero";
         switch (cmd) {
+            case "bufficon": {
+                for (com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff b : hero.buffs()) {
+                    if (b.getClass().getSimpleName().equalsIgnoreCase(parts[1])) {
+                        com.shatteredpixel.shatteredpixeldungeon.ui.BuffIcon bi =
+                                new com.shatteredpixel.shatteredpixeldungeon.ui.BuffIcon(b, true);
+                        com.watabou.utils.RectF fr = bi.frame();
+                        return "icon=" + b.icon()
+                                + " rect=" + (fr == null ? "null" : (fr.left + "," + fr.top + "," + fr.width() + "x" + fr.height()))
+                                + " texture=" + bi.texture.width + "x" + bi.texture.height
+                                + " size=" + bi.width() + "x" + bi.height();
+                    }
+                }
+                return "no such buff";
+            }
+            case "infobuff": {
+                for (com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff b : hero.buffs()) {
+                    if (b.getClass().getSimpleName().equalsIgnoreCase(parts[1])) {
+                        GameScene.show(new com.shatteredpixel.shatteredpixeldungeon.windows.WndInfoBuff(b));
+                        return "opened " + b.getClass().getSimpleName() + " icon=" + b.icon();
+                    }
+                }
+                return "no such buff";
+            }
+            case "buffs": {
+                StringBuilder sb = new StringBuilder();
+                for (com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff b : hero.buffs()) {
+                    String d = b.desc().replace('\n', ' ');
+                    if (d.length() > 40) d = d.substring(0, 40);
+                    sb.append(b.getClass().getSimpleName()).append(" icon=").append(b.icon())
+                            .append(" name=").append(b.name())
+                            .append(" desc=").append(d).append("\n");
+                }
+                return sb.toString();
+            }
             case "state":
                 return state().toString();
             case "spawn": {

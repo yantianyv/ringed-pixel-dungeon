@@ -164,6 +164,11 @@ public class BroadcastStorm extends ArmorAbility {
         }
 
         @Override
+        public String name() {
+            return Messages.get(BroadcastStorm.class, "storm_name");
+        }
+
+        @Override
         public String toString() {
             return Messages.get(BroadcastStorm.class, "storm_name");
         }

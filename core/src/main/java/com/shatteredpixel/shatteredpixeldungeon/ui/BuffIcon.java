@@ -61,20 +61,26 @@ public class BuffIcon extends Image {
 	public void refresh(int icon){
 		if (icon >= RINGED_BASE) {
 			int slot = icon - RINGED_BASE;
+			//ringed art lives in its own atlases, so the texture has to be swapped before the
+			//frame is set: frame rects are UV fractions and resolve against the current texture
 			if (large) {
 				if (largeRingedFilm == null) largeRingedFilm = new TextureFilm(TextureCache.get(Assets.Interfaces.BUFFS_LARGE_RINGED), LRG_SIZE, LRG_SIZE);
+				texture(Assets.Interfaces.BUFFS_LARGE_RINGED);
 				frame(largeRingedFilm.get(slot));
 			} else {
 				if (smallRingedFilm == null) smallRingedFilm = new TextureFilm(TextureCache.get(Assets.Interfaces.BUFFS_SMALL_RINGED), SML_SIZE, SML_SIZE);
+				texture(Assets.Interfaces.BUFFS_SMALL_RINGED);
 				frame(smallRingedFilm.get(slot));
 			}
 			return;
 		}
 		if (large){
-			if (largeFilm == null) largeFilm = new TextureFilm(texture, LRG_SIZE, LRG_SIZE);
+			if (largeFilm == null) largeFilm = new TextureFilm(TextureCache.get(Assets.Interfaces.BUFFS_LARGE), LRG_SIZE, LRG_SIZE);
+			texture(Assets.Interfaces.BUFFS_LARGE);
 			frame(largeFilm.get(icon));
 		} else {
-			if (smallFilm == null ) smallFilm = new TextureFilm(texture, SML_SIZE, SML_SIZE);
+			if (smallFilm == null ) smallFilm = new TextureFilm(TextureCache.get(Assets.Interfaces.BUFFS_SMALL), SML_SIZE, SML_SIZE);
+			texture(Assets.Interfaces.BUFFS_SMALL);
 			frame(smallFilm.get(icon));
 		}
 	}
