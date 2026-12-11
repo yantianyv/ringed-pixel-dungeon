@@ -387,6 +387,46 @@ public final class DebugServer {
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.updateMap();
                 return "occ 无阴影格(越界兜底)=" + com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap.clampedCells;
             }
+            case "step": {
+                //走一格并把 previousPos 报出来：验证 Char.move 里那半行赋值没再丢
+                int dir = parts.length > 1 ? Integer.parseInt(parts[1]) : 2;
+                int before = hero.pos;
+                if (dir >= 0 && dir < com.watabou.utils.PathFinder.NEIGHBOURS8.length) {
+                    hero.move(before + com.watabou.utils.PathFinder.NEIGHBOURS8[dir], true);
+                }
+                return "moved=" + (hero.pos != before) + " pos=" + hero.pos + " previousPos=" + hero.previousPos();
+            }
+            case "talent": {
+                //talent <枚举名> <点数>：验证需要特定天赋才触发的逻辑
+                com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent t =
+                        com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent.valueOf(parts[1]);
+                int pts = Integer.parseInt(parts[2]);
+                boolean found = false;
+                for (int i = 0; i < hero.talents.size(); i++) {
+                    if (hero.talents.get(i).containsKey(t)) {
+                        hero.talents.get(i).put(t, pts);
+                        found = true;
+                    }
+                }
+                //别的职业的天赋本不在表里，测试时插到 T1，好验证依赖它的逻辑
+                if (!found && !hero.talents.isEmpty()) {
+                    hero.talents.get(0).put(t, pts);
+                }
+                return "talent " + parts[1] + "=" + hero.pointsInTalent(t);
+            }
+            case "shield": {
+                int amount = Integer.parseInt(parts[1]);
+                com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.affect(
+                        hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barrier.class).setShield(amount);
+                return "shield=" + hero.shielding();
+            }
+            case "takehit": {
+                //走完整的伤害管线（含护盾吸收），用来验证 ShieldBuff 里的天赋钩子
+                int dmg = Integer.parseInt(parts[1]);
+                hero.damage(dmg, new Object());
+                return "hp=" + hero.HP + " shield=" + hero.shielding()
+                        + " provoked=" + (hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent.ProvokedAngerTracker.class) != null);
+            }
             case "cellmark": {
                 int cell = parts.length > 1 ? Integer.parseInt(parts[1]) : hero.pos;
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.targetedCell(cell, 10f);

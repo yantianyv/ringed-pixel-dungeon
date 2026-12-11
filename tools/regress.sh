@@ -94,6 +94,25 @@ npe=$("$ADB" "${D[@]}" logcat -d | grep -ci 'NullPointerException')
 [ "${fatal:-0}" -eq 0 ] && ok "无 FATAL" || ng "出现 $fatal 次 FATAL"
 [ "${npe:-0}" -eq 0 ] && ok "无 NPE" || ng "出现 $npe 次 NPE"
 
+# 4b) Char.move 必须记下上一格（previousPos 半移植的回归）
+st=$(cmd "step 2"); sleep 1
+say "  step: $st"
+case "$st" in
+  *"previousPos=-1") ng "previousPos 没被赋值（Char.move 又漏了）";;
+  *"moved=true"*)    ok "走动后 previousPos 已记录 ($st)";;
+  *)                 ng "未能走动，无法判定：$st";;
+esac
+
+# 4c) 护盾破裂应触发「被激怒」天赋（ShieldBuff 钩子）
+cmd "talent PROVOKED_ANGER 1" >/dev/null
+cmd "shield 30" >/dev/null
+hit=$(cmd "takehit 40"); sleep 1
+say "  takehit: $hit"
+case "$hit" in
+  *"provoked=true"*)  ok "护盾破裂触发被激怒";;
+  *)                  ng "护盾破裂未触发被激怒：$hit";;
+esac
+
 # 5) 快捷栏静态状态（reset 后 targetingSlot 必须是 -1）
 q=$(cmd qs)
 case "$q" in *"targetingSlot=-1"*) ok "快捷栏瞄准状态干净 ($q)";; *) ng "快捷栏残留状态：$q";; esac

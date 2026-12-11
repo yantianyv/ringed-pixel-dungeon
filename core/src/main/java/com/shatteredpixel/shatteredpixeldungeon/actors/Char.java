@@ -1508,6 +1508,11 @@ public abstract class Char extends Actor {
     //used in various bits of gameplay logic to determine the direction of movement
     protected int previousPos = -1;
 
+    //调试/回归用：读上一格坐标（不影响逻辑）
+    public int previousPos() {
+        return previousPos;
+    }
+
     //travelling may be false when a character is moving instantaneously, such as via teleportation
     public void move(int step, boolean travelling) {
 
