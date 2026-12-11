@@ -669,3 +669,20 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
   `DriedRose`/`MissileWeapon` 只剩常量名差异
 
 回归仍 16/16 通过；测试前后按 backup → restore → verify 流程，110 个 .dat 完好。
+
+## 2026-12-11 第四批区域复核（a49be876c）
+
+| 位置 | 丢的 | 后果 |
+|---|---|---|
+| `Mob.fixTime` | 覆写（同步减 `timeSeenAt`） | 群体警觉「上次见到玩家」计时漂移 |
+| `Mob` | 金库层 `exp==0` 时推进戒指鉴定 0.2/杀 | 随戒指槽位重做被整段删掉，**金库手动鉴定机制等于没有** |
+| `Statue.random` | `push/popGenerator` 包裹 `createWeapon` | 雕像类型受鼠骨头饰影响、随机调用次数会变，混进主流会打乱关卡生成确定性 |
+| `AscensionChallenge` | 每层把 `HERO_LKD_DR` 还原成普通门 | 可能把敌人锁在外面 |
+| `WndHero` | buff 列表点击音效 | 无音效 |
+
+**核实无缺口**：`Rankings` 那段金库家当统计在上游本身就是空循环（占位代码）；
+`SacrificeRoom`/`TrapsRoom`/`SecretMazeRoom` 用的 `randomCurse`/`hasGoodEnchant`/
+`hasCurseEnchant` 我方 `Weapon` 都有；`Ghoul`/`Chalice`/`WandOfFireblast`/`Pasty`/
+`Generator`/`ItemSpriteSheet` 的差异均属有意魔改（戒指体系、charge 体系、性能重写、节日表）。
+
+剩余未逐条判断的还有 ~60 文件，但从四批结果看都是同类有意魔改。
