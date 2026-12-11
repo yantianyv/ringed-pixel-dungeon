@@ -39,11 +39,17 @@ public class ItemSpriteSheet {
 	public static TextureFilm ringedFilm = new TextureFilm( Assets.Sprites.ITEMS_RINGED, SIZE, SIZE );
 
 	private static void assignRingedItemRect(int item, int width, int height) {
+		assignRingedItemRect(item, 0, 0, width, height);
+	}
+
+	//美术在 16x16 格内居中画时，必须把四周的透明边距一起声明：帧矩形自左上角起算，
+	//边距留在矩形里会把可见像素整体推向另一侧，且幽灵高度会算偏 perspectiveRaise
+	private static void assignRingedItemRect(int item, int offsetX, int offsetY, int width, int height) {
 		//帧键必须是去掉 1000 后的槽位号，ItemSprite.frame() 查的就是槽位号；
 		//用完整索引当键会查不中，物品退回整格 16x16，窄物件看起来就贴到了格子左上角
 		int slot = item - 1000;
-		int x = slot * SIZE;
-		int y = 0;
+		int x = slot * SIZE + offsetX;
+		int y = offsetY;
 		ringedFilm.add(slot, x, y, x + width, y + height);
 	}
 
@@ -859,28 +865,28 @@ public class ItemSpriteSheet {
 	public static final int NANBEI_LVDOU = RINGED_ITEMS + 21;  // 南北绿豆（原先借用上游种子槽位）
 
 	static {
-		assignRingedItemRect(PORTABLE_TERMINAL, 15, 14);
+		assignRingedItemRect(PORTABLE_TERMINAL, 1, 2, 14, 12);
 		assignRingedItemRect(HOLOGRAM_DAGGER, 12, 13);
-		assignRingedItemRect(CRACKED_TERMINAL, 16, 15);
-		assignRingedItemRect(YOG_RING, 12, 13);
-		assignRingedItemRect(IRON_RING, 12, 12);
-		assignRingedItemRect(WEDDING_RING, 12, 13);
-		assignRingedItemRect(ORIGIN_GEM, 12, 12);
+		assignRingedItemRect(CRACKED_TERMINAL, 0, 2, 16, 13);
+		assignRingedItemRect(YOG_RING, 4, 3, 8, 10);
+		assignRingedItemRect(IRON_RING, 4, 4, 8, 8);
+		assignRingedItemRect(WEDDING_RING, 4, 3, 8, 10);
+		assignRingedItemRect(ORIGIN_GEM, 4, 4, 8, 8);
 		assignRingedItemRect(SKELETON_KEY, 8, 14);
-		assignRingedItemRect(ARMOR_HACKER, 15, 14);
+		assignRingedItemRect(ARMOR_HACKER, 1, 1, 14, 13);
 		assignRingedItemRect(RINGED_CAKE, 14, 13);
 		assignRingedItemRect(CRAZY_BURGER, 16, 15);
 		assignRingedItemRect(RINGSTRING, 12, 12);
 		assignRingedItemRect(SHARD_OF_HUNGER, 7, 14);
 		assignRingedItemRect(GNOSIS_EYE, 16, 16);
 		assignRingedItemRect(BLOOMING_ROSE, 14, 14);
-		assignRingedItemRect(NANBEI_LVDOU, 16, 16);
-		assignRingedItemRect(RING_VOID, 12, 13);
-		assignRingedItemRect(RING_JADE, 12, 13);
-		assignRingedItemRect(RING_OBSIDIAN, 12, 13);
-		assignRingedItemRect(RING_CHINA, 12, 13);
-		assignRingedItemRect(RING_CRYSTAL, 12, 13);
-		assignRingedItemRect(RING_GLASS, 12, 13);
+		assignRingedItemRect(NANBEI_LVDOU, 0, 0, 10, 10);
+		assignRingedItemRect(RING_VOID, 4, 3, 8, 10);
+		assignRingedItemRect(RING_JADE, 4, 3, 8, 10);
+		assignRingedItemRect(RING_OBSIDIAN, 4, 3, 8, 10);
+		assignRingedItemRect(RING_CHINA, 4, 3, 8, 10);
+		assignRingedItemRect(RING_CRYSTAL, 4, 3, 8, 10);
+		assignRingedItemRect(RING_GLASS, 4, 3, 8, 10);
 	}
 
 	public static class Icons {
@@ -889,15 +895,9 @@ public class ItemSpriteSheet {
 		public static final int SIZE = 8;
 
 		public static TextureFilm film = new TextureFilm( Assets.Sprites.ITEM_ICONS, SIZE, SIZE );
-		//Ringed 自定义图标：索引 ≥1000 时 ItemSlot 改用 item_icons_ringed.png，帧索引减 1000
-		public static TextureFilm ringedFilm = new TextureFilm( Assets.Sprites.ITEM_ICONS_RINGED, SIZE, SIZE );
-
-		private static void assignRingedIconRect(int item, int width, int height) {
-			int slot = item - 1000;
-			int x = slot * SIZE;
-			int y = 0;
-			ringedFilm.add(slot, x, y, x + width, y + height);
-		}
+		//Ringed 自定义图标：索引 ≥1000 时 ItemSlot 改用 item_icons_ringed.png，帧索引减 1000。
+		//这张图集是 8x8 一格（14 个角标），不是物品贴图的 16x16，按 16 取帧会既错位又取到隔壁图标
+		public static TextureFilm ringedFilm = new TextureFilm( Assets.Sprites.ITEM_ICONS_RINGED, 8, 8 );
 
 		//索引 ≥1000 的图标渲染自独立贴图 item_icons_ringed.png；调用方统一走这里落帧
 		public static void frameIcon( Image icon, int index ) {
@@ -1056,23 +1056,6 @@ public class ItemSpriteSheet {
 		public static final int RING_WEALTH = 1011;
 		public static final int RING_HEAL = 1012;
 		public static final int OLD_RING = 1013;
-
-		static {
-			assignRingedIconRect(RING_ACCURACY, 7, 7);
-			assignRingedIconRect(RING_TAKEOUT, 7, 4);
-			assignRingedIconRect(RING_NAHIDA, 7, 6);
-			assignRingedIconRect(RING_ENERGY, 7, 5);
-			assignRingedIconRect(RING_DISCOUNT, 7, 7);
-			assignRingedIconRect(RING_FORCE, 5, 6);
-			assignRingedIconRect(RING_FUROR, 7, 6);
-			assignRingedIconRect(RING_HASTE, 7, 7);
-			assignRingedIconRect(RING_MIGHT, 7, 7);
-			assignRingedIconRect(RING_SHARPSHOOT, 7, 7);
-			assignRingedIconRect(RING_TENACITY, 6, 6);
-			assignRingedIconRect(RING_WEALTH, 7, 6);
-			assignRingedIconRect(RING_HEAL, 7, 7);
-			assignRingedIconRect(OLD_RING, 7, 7);
-		}
 
 	}
 

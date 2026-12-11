@@ -528,6 +528,19 @@ public final class DebugServer {
                         return "usage: imp given|complete";
                 }
             }
+            case "bag": {
+                //背包内每件物品的贴图索引与角标索引，用于核对图集帧是否对得上
+                StringBuilder sb = new StringBuilder();
+                for (Item it : hero.belongings.backpack.items) {
+                    if (sb.length() > 0) sb.append('\n');
+                    sb.append(it.getClass().getSimpleName())
+                      .append(" image=").append(it.image)
+                      .append(" icon=").append(it.icon)
+                      .append(" known=").append(it.isIdentified())
+                      .append(" name=").append(it.name());
+                }
+                return sb.length() == 0 ? "empty" : sb.toString();
+            }
             case "give": {
                 Item item = newItem(parts[1]);
                 int qty = parts.length > 2 ? Integer.parseInt(parts[2]) : 1;
