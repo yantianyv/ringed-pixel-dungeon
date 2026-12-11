@@ -1030,38 +1030,8 @@ public abstract class Level implements Bundlable {
             level.traps.remove(cell);
         }
 
-		int flags = Terrain.flags[terrain];
-		level.passable[cell]		= (flags & Terrain.PASSABLE) != 0;
-		level.losBlocking[cell]	    = (flags & Terrain.LOS_BLOCKING) != 0;
-		level.flamable[cell]		= (flags & Terrain.FLAMABLE) != 0;
-		level.secret[cell]		    = (flags & Terrain.SECRET) != 0;
-		level.solid[cell]			= (flags & Terrain.SOLID) != 0;
-		level.avoid[cell]			= (flags & Terrain.AVOID) != 0;
-		level.pit[cell]			    = (flags & Terrain.PIT) != 0;
-		level.water[cell]			= terrain == Terrain.WATER;
-
-		if (level instanceof SewerLevel){
-			if (level.map[cell] == Terrain.REGION_DECO || level.map[cell] == Terrain.REGION_DECO_ALT){
-				level.flamable[cell] = true;
-			}
-		}
-
-        for (int i : PathFinder.NEIGHBOURS9) {
-            i = cell + i;
-            if (level.solid[i]) {
-                level.openSpace[i] = false;
-            } else {
-                for (int j = 1; j < PathFinder.CIRCLE8.length; j += 2) {
-                    if (level.solid[i + PathFinder.CIRCLE8[j]]) {
-                        level.openSpace[i] = false;
-                    } else if (!level.solid[i + PathFinder.CIRCLE8[(j + 1) % 8]]
-                            && !level.solid[i + PathFinder.CIRCLE8[(j + 2) % 8]]) {
-                        level.openSpace[i] = true;
-                        break;
-                    }
-                }
-            }
-        }
+        //地形改了就走统一的刷新入口：置位、通知 blob、重算开阔格，三者不能漏
+        level.updateCellFlags(cell);
     }
 
     public Heap drop(Item item, int cell) {
@@ -1192,7 +1162,7 @@ public abstract class Level implements Bundlable {
             custPoint.y -= cust.tileY;
             if (custPoint.x >= 0 && custPoint.y >= 0
                     && custPoint.x < cust.tileW && custPoint.y < cust.tileH) {
-                if (cust.image(custPoint.x, custPoint.y) != null) {
+                if (!cust.allowWater(custPoint.x, custPoint.y)) {
                     return false;
                 }
             }
@@ -1723,6 +1693,7 @@ public abstract class Level implements Bundlable {
             case Terrain.FURROWED_GRASS:
                 return Messages.get(Level.class, "furrowed_grass_name");
             case Terrain.LOCKED_DOOR:
+            case Terrain.HERO_LKD_DR:
                 return Messages.get(Level.class, "locked_door_name");
             case Terrain.CRYSTAL_DOOR:
                 return Messages.get(Level.class, "crystal_door_name");
@@ -1773,6 +1744,7 @@ public abstract class Level implements Bundlable {
             case Terrain.FURROWED_GRASS:
                 return Messages.get(Level.class, "high_grass_desc");
             case Terrain.LOCKED_DOOR:
+            case Terrain.HERO_LKD_DR:
                 return Messages.get(Level.class, "locked_door_desc");
             case Terrain.CRYSTAL_DOOR:
                 return Messages.get(Level.class, "crystal_door_desc");

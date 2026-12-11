@@ -51,6 +51,10 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.TalentButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.TalentsPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
 import com.shatteredpixel.shatteredpixeldungeon.utils.DungeonSeed;
+import com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal;
+import com.watabou.utils.Bundle;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
@@ -425,6 +429,29 @@ public class WndRanking extends WndTabbed {
                     quickSlotPos += slotWidth + 1;
 
                 }
+            }
+
+            //死在金库里时家当被水晶收走，这里给一个查看入口
+            EscapeCrystal crystal = Dungeon.hero.belongings.getItem(EscapeCrystal.class);
+            if (crystal != null) {
+                IconButton vaultInv = new IconButton(new ItemSprite(ItemSpriteSheet.ESCAPE)) {
+                    @Override
+                    protected void onClick() {
+                        Bundle items = crystal.storedItems;
+                        crystal.restoreHeroBelongings(Dungeon.hero, null);
+                        crystal.storedItems = items; //只看不改：把水晶里的记录原样放回去
+                        ShatteredPixelDungeon.scene().addToFront(new WndVaultItems());
+                    }
+                };
+                vaultInv.setRect(WIDTH - 16, 2, 16, 16);
+                add(vaultInv);
+            }
+        }
+
+        private class WndVaultItems extends Window {
+            public WndVaultItems() {
+                resize(WIDTH, HEIGHT);
+                add(new ItemsTab());
             }
         }
 

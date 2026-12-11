@@ -1331,6 +1331,10 @@ public abstract class Char extends Actor {
     }
 
     public void die(Object src) {
+        //被别的原因杀死时，先摘掉死亡标记，避免标记结算与这次死亡抢同一份状态
+        if (buff(DeathMark.DeathMarkTracker.class) != null) {
+            buff(DeathMark.DeathMarkTracker.class).detachOnDeath();
+        }
         destroy();
         if (src != Chasm.class) {
             sprite.die();
