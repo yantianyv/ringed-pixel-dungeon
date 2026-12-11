@@ -189,7 +189,10 @@ public class NewsScene extends PixelScene {
 				message += Messages.get(this, "english_warn");
 			}
 			
-			if (!News.articlesAvailable()){
+			if (!News.supportsNews()){
+				//本仓库不接新闻源，别把「没联网」当成原因报给玩家
+				message += "\n\n" + Messages.get(this, "no_news_service");
+			} else if (!News.articlesAvailable()){
 				if (SPDSettings.news()) {
 					if (SPDSettings.WiFi() && !Game.platform.connectedToUnmeteredNetwork()) {
 						message += "\n\n" + Messages.get(this, "metered_network");

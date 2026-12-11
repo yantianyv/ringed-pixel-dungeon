@@ -29,8 +29,9 @@ public class UpdateImpl {
 		return updateChecker;
 	}
 
+	//本仓库不走上游的更新检查（GitHubUpdates 指向 00-Evan 的仓库，会把玩家引到上游版本）
 	public static boolean supportsUpdates(){
-		return true;
+		return false;
 	}
 
 }

@@ -29,8 +29,9 @@ public class NewsImpl {
 		return newsChecker;
 	}
 
+	//ShatteredNews 读的是上游的新闻源，本仓库不展示
 	public static boolean supportsNews(){
-		return true;
+		return false;
 	}
 
 }

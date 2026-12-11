@@ -8,7 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 public class BloomingRose extends Artifact {
 
     {
-        image = ItemSpriteSheet.ARTIFACT_ROSE3;
+        image = ItemSpriteSheet.BLOOMING_ROSE;
         // 仅用于规避上限显示逻辑，实际不可升级
         levelCap = 100;
         unique = true;

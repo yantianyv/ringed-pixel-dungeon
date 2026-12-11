@@ -40,7 +40,8 @@ public class Healing extends Buff {
     private float percentHealPerTick;
     private int flatHealPerTick;
 
-    private boolean healingLimited = false;
+    //施放瞬间快照的血瓶等级，-1 表示这次治疗不受血瓶限流（中途升级不改变本次上限）
+    private int healingLimitedLevel = -1;
 
     {
         //unlike other buffs, this one acts after the hero and takes priority against other effects
@@ -83,8 +84,8 @@ public class Healing extends Buff {
         int heal = (int) GameMath.gate(1,
                 Math.round(healingLeft * percentHealPerTick) + flatHealPerTick,
                 healingLeft);
-        if (healingLimited && heal > VialOfBlood.maxHealPerTurn()) {
-            heal = VialOfBlood.maxHealPerTurn();
+        if (healingLimitedLevel != -1 && heal > VialOfBlood.maxHealPerTurn(healingLimitedLevel)) {
+            heal = VialOfBlood.maxHealPerTurn(healingLimitedLevel);
         }
         return heal;
     }
@@ -102,9 +103,11 @@ public class Healing extends Buff {
     }
 
     public void applyVialEffect() {
-        healingLimited = VialOfBlood.delayBurstHealing();
-        if (healingLimited) {
+        if (VialOfBlood.delayBurstHealing()) {
+            healingLimitedLevel = VialOfBlood.bloodVialLevel();
             healingLeft = Math.round(healingLeft * VialOfBlood.totalHealMultiplier());
+        } else {
+            healingLimitedLevel = -1;
         }
     }
 
@@ -125,7 +128,7 @@ public class Healing extends Buff {
     private static final String PERCENT = "percent";
     private static final String FLAT = "flat";
 
-    private static final String HEALING_LIMITED = "healing_limited";
+    private static final String HEALING_LIMITED_LEVEL = "healing_limited_level";
 
     @Override
     public void storeInBundle(Bundle bundle) {
@@ -133,7 +136,7 @@ public class Healing extends Buff {
         bundle.put(LEFT, healingLeft);
         bundle.put(PERCENT, percentHealPerTick);
         bundle.put(FLAT, flatHealPerTick);
-        bundle.put(HEALING_LIMITED, healingLimited);
+        bundle.put(HEALING_LIMITED_LEVEL, healingLimitedLevel);
     }
 
     @Override
@@ -142,7 +145,14 @@ public class Healing extends Buff {
         healingLeft = bundle.getInt(LEFT);
         percentHealPerTick = bundle.getFloat(PERCENT);
         flatHealPerTick = bundle.getInt(FLAT);
-        healingLimited = bundle.getBoolean(HEALING_LIMITED);
+        //旧档存的是布尔（是否限流），读出来统一当成「按当前等级限流」
+        if (bundle.contains(HEALING_LIMITED_LEVEL)) {
+            healingLimitedLevel = bundle.getInt(HEALING_LIMITED_LEVEL);
+        } else if (bundle.contains("healing_limited")) {
+            healingLimitedLevel = bundle.getBoolean("healing_limited") ? VialOfBlood.bloodVialLevel() : -1;
+        } else {
+            healingLimitedLevel = -1;
+        }
     }
 
     @Override

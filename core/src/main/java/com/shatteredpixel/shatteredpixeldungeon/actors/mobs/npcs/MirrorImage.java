@@ -54,6 +54,9 @@ import com.watabou.utils.Random;
 
 public class MirrorImage extends NPC {
 
+    //镜像不是本体：灵巧戒指的触发概率按比例打折（数值按「镜像整体弱于英雄」定）
+    private static final float MIRROR_AGILITY_COEF = 0.5f;
+
     {
         spriteClass = MirrorSprite.class;
 
@@ -201,9 +204,9 @@ public class MirrorImage extends NPC {
     public int attackSkill(Char target) {
         //same base attack skill as hero, benefits from accuracy ring and weapon
         int attackSkill = 9 + hero.lvl;
-        if (Random.Float(1) < RingOfAgility.agilityChance(this)) {
+        if (Random.Float(1) < RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF) {
             return INFINITE_ACCURACY;
-        } else if (Random.Float(1) < -RingOfAgility.agilityChance(this)) {
+        } else if (Random.Float(1) < -RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF) {
             return 0;
         }
         if (hero.belongings.attackingWeapon() != null) {
@@ -217,9 +220,9 @@ public class MirrorImage extends NPC {
         if (hero != null) {
             int baseEvasion = 4 + hero.lvl;
             int heroEvasion = (int) ((4 + hero.lvl));
-            if (Random.Float(1) < RingOfAgility.agilityChance(this)) {
+            if (Random.Float(1) < RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF) {
                 return INFINITE_EVASION;
-            } else if (Random.Float(1) < -RingOfAgility.agilityChance(this)) {
+            } else if (Random.Float(1) < -RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF) {
                 return 0;
             }
 

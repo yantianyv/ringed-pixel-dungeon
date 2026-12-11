@@ -403,19 +403,41 @@ public class GameScene extends PixelScene {
 
         int uiSize = SPDSettings.interfaceSize();
 
+        //打孔/刘海/导航条会压住 HUD，按安全区让位（模拟器 insets=0 时这里的计算全是 0，行为不变）
+        final RectF insets = getCommonInsets();
+        float heroPaneExtraWidth = insets.left;
+        int hpBarMaxWidth = 50;
+        float[] buffBarRowLimits = new float[9];
+        float[] buffBarRowAdjusts = new float[9];
+        //小的打孔屏（不是长刘海）会压到英雄头像，横向再让一点
+        if (insets.top > 0 && insets.top < 30 && insets.left < 20 && insets.right > 12) {
+            heroPaneExtraWidth = Math.max(heroPaneExtraWidth, Math.min(insets.right - 12, 20));
+        }
+        //底部安全区占掉的高度，均分到各排 buff 的间距里
+        for (int i = 0; i < buffBarRowAdjusts.length; i++) {
+            buffBarRowAdjusts[i] = 0;
+        }
+
         menu = new MenuPane();
         menu.camera = uiCamera;
-        menu.setPos(uiCamera.width - MenuPane.WIDTH, uiSize > 0 ? 0 : 1);
+        menu.setPos(uiCamera.width - MenuPane.WIDTH - insets.right, uiSize > 0 ? insets.top : 1 + insets.top);
         add(menu);
 
         status = new StatusPane(SPDSettings.interfaceSize() > 0);
         status.camera = uiCamera;
-        status.setRect(0, uiSize > 0 ? uiCamera.height - 39 : 0, uiCamera.width, 0);
+        StatusPane.heroPaneExtraWidth = heroPaneExtraWidth;
+        StatusPane.hpBarMaxWidth = hpBarMaxWidth;
+        StatusPane.buffBarRowMaxWidths = buffBarRowLimits;
+        StatusPane.buffBarRowAdjusts = buffBarRowAdjusts;
+        status.setRect(insets.left,
+                uiSize > 0 ? uiCamera.height - 39 - insets.bottom : insets.top,
+                uiCamera.width - insets.left - insets.right, 0);
         add(status);
 
         boss = new BossHealthBar();
         boss.camera = uiCamera;
-        boss.setPos(6 + (uiCamera.width - boss.width()) / 2, 20);
+        boss.setPos(insets.left + 6 + (uiCamera.width - insets.left - insets.right - boss.width()) / 2,
+                insets.top + 20);
         add(boss);
 
         resume = new ResumeIndicator();
@@ -450,12 +472,28 @@ public class GameScene extends PixelScene {
         if (uiSize == 2) {
             inventory = new InventoryPane();
             inventory.camera = uiCamera;
-            inventory.setPos(uiCamera.width - inventory.width(), uiCamera.height - inventory.height());
+            inventory.setPos(uiCamera.width - inventory.width() - insets.right,
+                    uiCamera.height - inventory.height() - insets.bottom);
             add(inventory);
 
-            toolbar.setRect(0, uiCamera.height - toolbar.height() - inventory.height(), uiCamera.width, toolbar.height());
+            toolbar.setRect(insets.left, uiCamera.height - toolbar.height() - inventory.height() - insets.bottom,
+                    uiCamera.width - insets.right, toolbar.height());
         } else {
-            toolbar.setRect(0, uiCamera.height - toolbar.height(), uiCamera.width, toolbar.height());
+            toolbar.setRect(insets.left, uiCamera.height - toolbar.height() - insets.bottom,
+                    uiCamera.width - insets.right, toolbar.height());
+        }
+
+        if (insets.bottom > 0) {
+            //导航条区域：铺一层半透明底并吃掉点击，避免误触
+            SkinnedBlock bar = new SkinnedBlock(uiCamera.width, insets.bottom,
+                    com.watabou.gltextures.TextureCache.createSolid(0x88000000));
+            bar.camera = uiCamera;
+            bar.y = uiCamera.height - insets.bottom;
+            add(bar);
+
+            com.watabou.noosa.PointerArea blocker = new com.watabou.noosa.PointerArea(0, uiCamera.height - insets.bottom, uiCamera.width, insets.bottom);
+            blocker.camera = uiCamera;
+            add(blocker);
         }
 
         layoutTags();

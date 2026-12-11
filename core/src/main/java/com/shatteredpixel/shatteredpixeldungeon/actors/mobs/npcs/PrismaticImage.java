@@ -47,6 +47,9 @@ import com.watabou.utils.Random;
 
 public class PrismaticImage extends NPC {
 
+    //镜像不是本体：灵巧戒指的触发概率按比例打折（数值按「镜像整体弱于英雄」定）
+    private static final float MIRROR_AGILITY_COEF = 0.5f;
+
     {
         spriteClass = PrismaticSprite.class;
 
@@ -164,9 +167,9 @@ public class PrismaticImage extends NPC {
     public int attackSkill(Char target) {
         if (hero != null) {
             //same base attack skill as hero, benefits from accuracy ring
-            if (Random.Float(1) < RingOfAgility.agilityChance(this)) {
+            if (Random.Float(1) < RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF) {
                 return INFINITE_ACCURACY;
-            }else if(Random.Float(1) < - RingOfAgility.agilityChance(this)){
+            }else if(Random.Float(1) < - RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF){
                 return 0;
             }
             return (int) ((9 + hero.lvl) );
@@ -180,9 +183,9 @@ public class PrismaticImage extends NPC {
         if (hero != null) {
             int baseEvasion = 4 + hero.lvl;
             int heroEvasion = (int) ((4 + hero.lvl));
-            if (Random.Float(1) < RingOfAgility.agilityChance(this)) {
+            if (Random.Float(1) < RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF) {
                 return INFINITE_EVASION;
-            }else if(Random.Float(1)< - RingOfAgility.agilityChance(this)){
+            }else if(Random.Float(1)< - RingOfAgility.agilityChance(hero) * MIRROR_AGILITY_COEF){
                 return 0;
             }
             if (hero.belongings.armor() != null) {

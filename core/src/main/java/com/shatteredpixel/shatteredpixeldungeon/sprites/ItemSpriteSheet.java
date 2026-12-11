@@ -855,6 +855,8 @@ public class ItemSpriteSheet {
 	public static final int RING_GLASS = RINGED_ITEMS + 17;
 	public static final int SHARD_OF_HUNGER = RINGED_ITEMS + 18; // 饥饿碎片（Ringed 替换遗忘碎片）
 	public static final int GNOSIS_EYE = RINGED_ITEMS + 19; // 灵知之眼（原先借用劳埃德信标的槽位）
+	public static final int BLOOMING_ROSE = RINGED_ITEMS + 20; // 绽放玫瑰（原先借用上游神器槽位）
+	public static final int NANBEI_LVDOU = RINGED_ITEMS + 21;  // 南北绿豆（原先借用上游种子槽位）
 
 	static {
 		assignRingedItemRect(PORTABLE_TERMINAL, 15, 14);
@@ -871,6 +873,8 @@ public class ItemSpriteSheet {
 		assignRingedItemRect(RINGSTRING, 12, 12);
 		assignRingedItemRect(SHARD_OF_HUNGER, 7, 14);
 		assignRingedItemRect(GNOSIS_EYE, 16, 16);
+		assignRingedItemRect(BLOOMING_ROSE, 14, 14);
+		assignRingedItemRect(NANBEI_LVDOU, 16, 16);
 		assignRingedItemRect(RING_VOID, 12, 13);
 		assignRingedItemRect(RING_JADE, 12, 13);
 		assignRingedItemRect(RING_OBSIDIAN, 12, 13);

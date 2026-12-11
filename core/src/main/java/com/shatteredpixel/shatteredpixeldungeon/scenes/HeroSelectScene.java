@@ -95,6 +95,9 @@ public class HeroSelectScene extends PixelScene {
     private RenderedTextBlock heroName; // only on landscape
     private RenderedTextBlock heroDesc; // only on landscape
     private StyledButton startBtn;
+
+    //安全区（打孔/刘海/导航条）；模拟器上全为 0
+    private RectF insets = new RectF();
     private IconButton infoButton;
     private IconButton btnOptions;
     private GameOptions optionsPane;
@@ -103,6 +106,9 @@ public class HeroSelectScene extends PixelScene {
     @Override
     public void create() {
         super.create();
+
+        insets = Game.platform.getSafeInsets(com.watabou.utils.PlatformSupport.INSET_BLK)
+                .scale(1f / defaultZoom);
 
         Dungeon.hero = null;
 
@@ -332,10 +338,10 @@ public class HeroSelectScene extends PixelScene {
 
             int btnWidth = HeroBtn.MIN_WIDTH;
 
-            float curX = (Camera.main.width - btnWidth * heroBtns.size()) / 2f;
+            float curX = insets.left + (Camera.main.width - insets.left - insets.right - btnWidth * heroBtns.size()) / 2f;
             if (curX > 0) {
                 btnWidth += Math.min(curX / (heroBtns.size() / 2f), 15);
-                curX = (Camera.main.width - btnWidth * heroBtns.size()) / 2f;
+                curX = insets.left + (Camera.main.width - insets.left - insets.right - btnWidth * heroBtns.size()) / 2f;
             }
             float curY = Camera.main.height - HeroBtn.HEIGHT + 3;
 
@@ -344,7 +350,7 @@ public class HeroSelectScene extends PixelScene {
                 curX += btnWidth;
             }
 
-            title.setPos((Camera.main.width - title.width()) / 2f,
+            title.setPos(insets.left + (Camera.main.width - insets.left - insets.right - title.width()) / 2f,
                     (Camera.main.height - HeroBtn.HEIGHT - title.height() - 4));
 
             btnOptions.setRect(heroBtns.get(0).left() + 16, Camera.main.height - HeroBtn.HEIGHT - 16, 20, 21);
@@ -352,7 +358,7 @@ public class HeroSelectScene extends PixelScene {
         }
 
         btnExit = new ExitButton();
-        btnExit.setPos(Camera.main.width - btnExit.width(), 0);
+        btnExit.setPos(Camera.main.width - btnExit.width() - insets.right, insets.top);
         add(btnExit);
         btnExit.visible = btnExit.active = !SPDSettings.intro();
 
@@ -460,7 +466,7 @@ public class HeroSelectScene extends PixelScene {
             startBtn.text(Messages.titleCase(cl.title()));
             startBtn.setSize(startBtn.reqWidth() + 8, 21);
 
-            startBtn.setPos((Camera.main.width - startBtn.width()) / 2f,
+            startBtn.setPos(insets.left + (Camera.main.width - insets.left - insets.right - startBtn.width()) / 2f,
                     (Camera.main.height - HeroBtn.HEIGHT + 2 - startBtn.height()));
             PixelScene.align(startBtn);
 
