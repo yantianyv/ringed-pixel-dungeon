@@ -331,7 +331,9 @@ public class SPDSettings extends GameSettings {
 	public static final String KEY_WIFI     = "wifi";
 
 	public static final String KEY_AI_PROVIDER = "ai_provider";
+	public static final String KEY_AI_BASE_URL = "ai_base_url";
 	public static final String KEY_AI_API_KEY  = "ai_api_key";
+	public static final String KEY_AI_MODEL    = "ai_model";
 
 	public static void aiProvider( String value ){
 		put(KEY_AI_PROVIDER, value);
@@ -339,6 +341,22 @@ public class SPDSettings extends GameSettings {
 
 	public static String aiProvider(){
 		return getString(KEY_AI_PROVIDER, com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider.FALLBACK.id(), 20);
+	}
+
+	public static void aiBaseUrl( String value ){
+		put(KEY_AI_BASE_URL, value == null ? "" : value.trim());
+	}
+
+	public static String aiBaseUrl(){
+		return getString(KEY_AI_BASE_URL, "", 300);
+	}
+
+	public static void aiModel( String value ){
+		put(KEY_AI_MODEL, value == null ? "" : value);
+	}
+
+	public static String aiModel(){
+		return getString(KEY_AI_MODEL, "", 120);
 	}
 
 	public static void aiApiKey( String value ){

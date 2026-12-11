@@ -30,7 +30,6 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -790,8 +789,7 @@ public class WndSettings extends WndTabbed {
 		CheckBox chkBetas;
 		CheckBox chkWifi;
 		ColorBlock sepAi;
-		RedButton btnAiProvider;
-		RedButton btnAiKey;
+		RedButton btnAi;
 		RenderedTextBlock txtAiNotice;
 		ColorBlock sep2;
 		RedButton btnBackupRestore;
@@ -805,16 +803,19 @@ public class WndSettings extends WndTabbed {
 			sep1 = new ColorBlock(1, 1, 0xFF000000);
 			add(sep1);
 
-			chkNews = new CheckBox(Messages.get(this, "news")){
-				@Override
-				protected void onClick() {
-					super.onClick();
-					SPDSettings.news(checked());
-					News.clearArticles();
-				}
-			};
-			chkNews.checked(SPDSettings.news());
-			add(chkNews);
+			//新闻与更新服务可用时才有对应开关；服务下线后留着是没有作用的死开关
+			if (News.supportsNews()) {
+				chkNews = new CheckBox(Messages.get(this, "news")){
+					@Override
+					protected void onClick() {
+						super.onClick();
+						SPDSettings.news(checked());
+						News.clearArticles();
+					}
+				};
+				chkNews.checked(SPDSettings.news());
+				add(chkNews);
+			}
 
 			if (Updates.supportsUpdates() && Updates.supportsUpdatePrompts()) {
 				chkUpdates = new CheckBox(Messages.get(this, "updates")) {
@@ -842,7 +843,8 @@ public class WndSettings extends WndTabbed {
 				}
 			}
 
-			if (!DeviceCompat.isDesktop()){
+			//这个开关只限制新闻与更新的请求，两个服务都没有时不显示
+			if (!DeviceCompat.isDesktop() && (News.supportsNews() || Updates.supportsUpdates())){
 				chkWifi = new CheckBox(Messages.get(this, "wifi")){
 					@Override
 					protected void onClick() {
@@ -854,24 +856,19 @@ public class WndSettings extends WndTabbed {
 				add(chkWifi);
 			}
 
-			sepAi = new ColorBlock(1, 1, 0xFF000000);
-			add(sepAi);
+			//上面一条开关都没有时不画分隔线，免得标题下出现两条线
+			if (chkNews != null || chkUpdates != null || chkBetas != null || chkWifi != null) {
+				sepAi = new ColorBlock(1, 1, 0xFF000000);
+				add(sepAi);
+			}
 
-			btnAiProvider = new RedButton(Messages.get(this, "ai_provider") + ": " + providerLabel()) {
+			btnAi = new RedButton(Messages.get(this, "ai_settings")) {
 				@Override
 				protected void onClick() {
-					showProviderPicker();
+					ShatteredPixelDungeon.scene().addToFront(new WndAISettings());
 				}
 			};
-			add(btnAiProvider);
-
-			btnAiKey = new RedButton(apiKeyLabel()) {
-				@Override
-				protected void onClick() {
-					showApiKeyInput();
-				}
-			};
-			add(btnAiKey);
+			add(btnAi);
 
 			txtAiNotice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
 			txtAiNotice.hardlight(0x888888);
@@ -897,50 +894,6 @@ public class WndSettings extends WndTabbed {
 			}
 		}
 
-		private String providerLabel() {
-			return Messages.get(this, "ai_provider_" + SPDSettings.aiProvider());
-		}
-
-		private String apiKeyLabel() {
-			return Messages.get(this, "ai_key") + ": " + Messages.get(this,
-					SPDSettings.aiApiKey().isEmpty() ? "ai_key_unset" : "ai_key_set");
-		}
-
-		private void showProviderPicker() {
-			final AiProvider[] providers = AiProvider.values();
-			String[] labels = new String[providers.length];
-			for (int i = 0; i < providers.length; i++) {
-				labels[i] = Messages.get(this, "ai_provider_" + providers[i].id());
-			}
-			ShatteredPixelDungeon.scene().addToFront(new WndOptions(
-					Messages.get(this, "ai_provider_title"),
-					Messages.get(this, "ai_provider_body"),
-					labels) {
-				@Override
-				protected void onSelect(int index) {
-					SPDSettings.aiProvider(providers[index].id());
-					btnAiProvider.text(Messages.get(DataTab.this, "ai_provider") + ": " + providerLabel());
-				}
-			});
-		}
-
-		private void showApiKeyInput() {
-			ShatteredPixelDungeon.scene().addToFront(new WndTextInput(
-					Messages.get(this, "ai_key_title"),
-					Messages.get(this, "ai_key_body"),
-					SPDSettings.aiApiKey(),
-					512,
-					false,
-					Messages.get(this, "ai_key_confirm"),
-					Messages.get(this, "ai_key_clear")) {
-				@Override
-				public void onSelect(boolean positive, String text) {
-					//负向按钮是清除，不是取消
-					SPDSettings.aiApiKey(positive ? text.trim() : "");
-					btnAiKey.text(apiKeyLabel());
-				}
-			});
-		}
 
 		@Override
 		protected void layout() {
@@ -949,15 +902,18 @@ public class WndSettings extends WndTabbed {
 			sep1.y = title.bottom() + 3*GAP;
 
 			float pos;
-			if (width > 200 && chkUpdates != null){
+			if (width > 200 && chkNews != null && chkUpdates != null){
 				chkNews.setRect(0, sep1.y + 1 + GAP, width/2-1, BTN_HEIGHT);
 				chkUpdates.setRect(chkNews.right() + GAP, chkNews.top(), width/2-1, BTN_HEIGHT);
 				pos = chkUpdates.bottom();
 			} else {
-				chkNews.setRect(0, sep1.y + 1 + GAP, width, BTN_HEIGHT);
-				pos = chkNews.bottom();
+				pos = sep1.y + 1;
+				if (chkNews != null) {
+					chkNews.setRect(0, pos + GAP, width, BTN_HEIGHT);
+					pos = chkNews.bottom();
+				}
 				if (chkUpdates != null) {
-					chkUpdates.setRect(0, chkNews.bottom() + GAP, width, BTN_HEIGHT);
+					chkUpdates.setRect(0, pos + GAP, width, BTN_HEIGHT);
 					pos = chkUpdates.bottom();
 				}
 			}
@@ -977,9 +933,8 @@ public class WndSettings extends WndTabbed {
 				sepAi.y = pos + 2*GAP;
 				pos = sepAi.y + 1;
 
-				btnAiProvider.setRect(0, pos + GAP, width, BTN_HEIGHT);
-				btnAiKey.setRect(0, pos + 2*GAP + BTN_HEIGHT, width, BTN_HEIGHT);
-				pos = btnAiKey.bottom();
+				btnAi.setRect(0, pos + GAP, width, BTN_HEIGHT);
+				pos = btnAi.bottom();
 
 				txtAiNotice.maxWidth((int)(width - 2*GAP));
 				txtAiNotice.setPos(GAP, pos + GAP);
