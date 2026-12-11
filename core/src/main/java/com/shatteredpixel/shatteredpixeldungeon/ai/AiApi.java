@@ -5,6 +5,7 @@ import com.badlogic.gdx.Net;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -56,31 +57,31 @@ public final class AiApi {
 			public void handleHttpResponse(Net.HttpResponse response) {
 				int status = response.getStatus().getStatusCode();
 				if (status < 200 || status >= 300) {
-					callback.onFailure("HTTP " + status);
+					onRender(() -> callback.onFailure("HTTP " + status));
 					return;
 				}
 				List<String> ids;
 				try {
 					ids = parseModels(response.getResultAsString());
 				} catch (Exception e) {
-					callback.onFailure(e.getClass().getSimpleName());
+					onRender(() -> callback.onFailure(e.getClass().getSimpleName()));
 					return;
 				}
 				if (ids.isEmpty()) {
-					callback.onFailure("empty model list");
+					onRender(() -> callback.onFailure("empty model list"));
 				} else {
-					callback.onModels(ids);
+					onRender(() -> callback.onModels(ids));
 				}
 			}
 
 			@Override
 			public void failed(Throwable t) {
-				callback.onFailure(message(t));
+				onRender(() -> callback.onFailure(message(t)));
 			}
 
 			@Override
 			public void cancelled() {
-				callback.onFailure("cancelled");
+				onRender(() -> callback.onFailure("cancelled"));
 			}
 		});
 	}
@@ -109,21 +110,18 @@ public final class AiApi {
 			@Override
 			public void handleHttpResponse(Net.HttpResponse response) {
 				int status = response.getStatus().getStatusCode();
-				if (status >= 200 && status < 300) {
-					callback.onResult(true, "HTTP " + status);
-				} else {
-					callback.onResult(false, "HTTP " + status);
-				}
+				boolean ok = status >= 200 && status < 300;
+				onRender(() -> callback.onResult(ok, "HTTP " + status));
 			}
 
 			@Override
 			public void failed(Throwable t) {
-				callback.onFailure(message(t));
+				onRender(() -> callback.onFailure(message(t)));
 			}
 
 			@Override
 			public void cancelled() {
-				callback.onFailure("cancelled");
+				onRender(() -> callback.onFailure("cancelled"));
 			}
 		});
 	}
@@ -151,6 +149,14 @@ public final class AiApi {
 
 	private static void send(Net.HttpRequest request, Net.HttpResponseListener listener) {
 		Gdx.net.sendHttpRequest(request, listener);
+	}
+
+	/**
+	 * 网络回调不在渲染线程上：在那里新建文字会去打包字形、上传贴图，
+	 * 得到的字形画不出来（表现为文字漏字）。一律排回渲染线程再交给调用方。
+	 */
+	private static void onRender(Runnable action) {
+		ShatteredPixelDungeon.runOnRenderThread(action::run);
 	}
 
 	private static String message(Throwable t) {

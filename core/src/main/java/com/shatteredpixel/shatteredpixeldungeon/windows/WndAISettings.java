@@ -33,9 +33,6 @@ public class WndAISettings extends Window {
 	private RedButton btnApiKey;
 	private RedButton btnModel;
 	private RedButton btnTest;
-	private RenderedTextBlock statusTesting;
-	private RenderedTextBlock statusOk;
-	private RenderedTextBlock statusFail;
 	private RenderedTextBlock notice;
 	private RedButton btnClose;
 
@@ -84,18 +81,6 @@ public class WndAISettings extends Window {
 			}
 		};
 		add(btnTest);
-
-		//三种结果各建一块文本：文案在构造时定好，避免运行中换字导致量宽出错
-		statusTesting = PixelScene.renderTextBlock(Messages.get(this, "ai_testing"), 6);
-		statusOk = PixelScene.renderTextBlock(Messages.get(this, "ai_test_ok"), 6);
-		statusFail = PixelScene.renderTextBlock(Messages.get(this, "ai_test_fail"), 6);
-		statusOk.hardlight(0x7FBF7F);
-		statusFail.hardlight(0xCF7F7F);
-		statusTesting.hardlight(0xAAAAAA);
-		for (RenderedTextBlock status : new RenderedTextBlock[]{statusTesting, statusOk, statusFail}) {
-			status.visible = false;
-			add(status);
-		}
 
 		notice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
 		notice.hardlight(0x888888);
@@ -152,16 +137,7 @@ public class WndAISettings extends Window {
 		pos = btnModel.bottom() + GAP;
 
 		btnTest.setRect(0, pos, WIDTH, ROW);
-		pos = btnTest.bottom() + GAP;
-
-		//三种状态叠在同一位置，只显示其中一个
-		for (RenderedTextBlock status : new RenderedTextBlock[]{statusTesting, statusOk, statusFail}) {
-			status.maxWidth(WIDTH);
-			status.setPos(0, pos);
-		}
-		if (statusTesting.visible || statusOk.visible || statusFail.visible) {
-			pos += Math.max(statusTesting.height(), Math.max(statusOk.height(), statusFail.height())) + GAP;
-		}
+		pos = btnTest.bottom() + 2*GAP;
 
 		notice.maxWidth(WIDTH);
 		notice.setPos(0, pos);
@@ -171,13 +147,6 @@ public class WndAISettings extends Window {
 		pos = btnClose.bottom() + GAP;
 
 		resize(WIDTH, (int) Math.ceil(pos));
-	}
-
-	private void showStatus(RenderedTextBlock show) {
-		statusTesting.visible = show == statusTesting;
-		statusOk.visible = show == statusOk;
-		statusFail.visible = show == statusFail;
-		arrange();
 	}
 
 	private void showProviderPicker() {
@@ -239,22 +208,26 @@ public class WndAISettings extends Window {
 	}
 
 	private void runTest() {
+		btnTest.text(Messages.get(this, "ai_testing"));
 		btnTest.enable(false);
-		showStatus(statusTesting);
+		arrange();
 
 		AiApi.testModel(new AiApi.TestCallback() {
 			@Override
 			public void onResult(boolean reachable, String detail) {
+				btnTest.text(Messages.get(WndAISettings.this,
+						reachable ? "ai_test_ok" : "ai_test_fail"));
 				btnTest.enable(true);
 				GLog.i("ai test: " + detail);
-				showStatus(reachable ? statusOk : statusFail);
+				arrange();
 			}
 
 			@Override
 			public void onFailure(String reason) {
+				btnTest.text(Messages.get(WndAISettings.this, "ai_test_fail"));
 				btnTest.enable(true);
 				GLog.w("ai test: " + reason);
-				showStatus(statusFail);
+				arrange();
 			}
 		});
 	}
@@ -316,6 +289,7 @@ public class WndAISettings extends Window {
 				});
 				add(row);
 				rows.add(row);
+
 			}
 			hint.visible = shown == 0;
 		}
