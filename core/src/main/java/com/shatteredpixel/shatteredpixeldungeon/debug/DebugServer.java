@@ -387,6 +387,16 @@ public final class DebugServer {
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.updateMap();
                 return "occ 无阴影格(越界兜底)=" + com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap.clampedCells;
             }
+            case "layers": {
+                com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene gs =
+                        (com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene) Game.scene();
+                return "level: tiles=" + Dungeon.level.customTiles.size()
+                        + " terrain=" + Dungeon.level.customTerrain.size()
+                        + " walls=" + Dungeon.level.customWalls.size()
+                        + " | scene: tiles=" + gs.customTilesCount()
+                        + " terrain=" + gs.customTerrainCount()
+                        + " walls=" + gs.customWallsCount();
+            }
             case "rooms": {
                 StringBuilder sb = new StringBuilder();
                 sb.append("width=").append(Dungeon.level.width()).append('\n');

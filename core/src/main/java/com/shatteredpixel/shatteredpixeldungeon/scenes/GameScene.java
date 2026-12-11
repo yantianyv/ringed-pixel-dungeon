@@ -978,6 +978,11 @@ public class GameScene extends PixelScene {
         }
     }
 
+    //调试用：三个自定义层的实际子节点数（判断漏吃时直接看数量，不靠肉眼）
+    public int customTilesCount() { return customTiles == null ? -1 : customTiles.length; }
+    public int customTerrainCount() { return customTerrain == null ? -1 : customTerrain.length; }
+    public int customWallsCount() { return customWalls == null ? -1 : customWalls.length; }
+
     public void addCustomTile(CustomTilemap visual) {
         Tilemap t = visual.create();
         customTiles.add(t);
