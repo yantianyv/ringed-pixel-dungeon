@@ -793,3 +793,20 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 
 **未做**：真正的对话调用链；明文 HTTP 被 targetSdk 34 拦（自建 Ollama 之类要开
 `usesCleartextTraffic`，这次只为测试临时开过并已还原）；竖屏未验。
+
+## 2026-12-12 AI 设置再改版（预设供应商 + 测试连接）
+
+- 供应商：`DeepSeek`（预设 `https://api.deepseek.com`，OpenAI 格式，取自官方文档）、
+  `OpenAI 兼容`、`Anthropic 兼容`；`AiProvider.needsBaseUrl()` 决定地址栏是否出现
+- 「模型」按钮打开列表窗，`拉取模型列表` 在列表窗内；选完通过回调刷新上级标签
+- 「测试连接」按 dialect 发最小对话：OpenAI `POST {base}/chat/completions`；
+  Anthropic `POST {base}/messages`（`max_tokens` 必填，带 `anthropic-version`）
+- 费用提示移入 AI 窗口；网络设置页不再给 AI 单独分区
+
+**放弃内联输入框**：SPD 的 `TextInput` 构造时就请求软键盘，而 `PointerEvent` 在任意
+指针按下后（`clearKeyboardThisPress` 为真）会关掉键盘，且不再自动弹出。实测
+`mInputShown=false`、`adb input text` 无处落地。要用内联输入，需要改
+`TextInput`（延迟请求键盘 + 暴露 focus）并让窗口在按下时置 `clearKeyboardThisPress=false`。
+
+**未解决**：窗口里部分中文/拉丁字符串首字符被裁（`正常`→`常`、`mock-mini`→`ock-mini`），
+同一字符串在别处显示正常。影响观感，不影响功能。
