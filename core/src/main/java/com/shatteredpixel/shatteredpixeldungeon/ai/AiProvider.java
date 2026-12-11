@@ -5,18 +5,25 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 模型服务商的接口格式。两家都用同一套「列出模型」约定，区别只在鉴权头。
+ * 可选的模型服务商。
  *
- * Base URL 由玩家填，含义是接口根（含版本号，例如 https://api.openai.com/v1），
- * 拉取模型列表时请求 {Base URL}/models。
+ * 预设服务商自带接口地址；「兼容」项不填地址，由玩家自己给。
+ * 对话与模型列表走哪套接口，由 {@link Dialect} 决定。
  */
 public enum AiProvider {
 
-	OPENAI_COMPATIBLE("openai"),
-	ANTHROPIC_COMPATIBLE("anthropic");
+	DEEPSEEK("deepseek", Dialect.OPENAI, "https://api.deepseek.com"),
+	OPENAI_COMPATIBLE("openai", Dialect.OPENAI, null),
+	ANTHROPIC_COMPATIBLE("anthropic", Dialect.ANTHROPIC, null);
+
+	/** 兼容到哪家的接口格式。 */
+	public enum Dialect {
+		OPENAI,
+		ANTHROPIC
+	}
 
 	/** 未设置或存了不认识的值时用哪个。 */
-	public static final AiProvider FALLBACK = OPENAI_COMPATIBLE;
+	public static final AiProvider FALLBACK = DEEPSEEK;
 
 	/**
 	 * Anthropic 接口要求的版本头。取官方 SDK（anthropic-sdk-python `_constants.ANTHROPIC_API_VERSION`）
@@ -25,13 +32,70 @@ public enum AiProvider {
 	private static final String ANTHROPIC_VERSION = "2026-10-21";
 
 	private final String id;
+	private final Dialect dialect;
+	private final String presetBaseUrl;
 
-	AiProvider(String id) {
+	AiProvider(String id, Dialect dialect, String presetBaseUrl) {
 		this.id = id;
+		this.dialect = dialect;
+		this.presetBaseUrl = presetBaseUrl;
 	}
 
 	public String id() {
 		return id;
+	}
+
+	public Dialect dialect() {
+		return dialect;
+	}
+
+	/** 预设服务商不需要玩家填地址。 */
+	public boolean needsBaseUrl() {
+		return presetBaseUrl == null;
+	}
+
+	/** 实际请求用的接口根：预设的用自己的，兼容项用玩家填的。 */
+	public String baseUrl(String userBaseUrl) {
+		String base = presetBaseUrl != null ? presetBaseUrl : (userBaseUrl == null ? "" : userBaseUrl.trim());
+		while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+		return base;
+	}
+
+	public String modelsUrl(String userBaseUrl) {
+		return baseUrl(userBaseUrl) + "/models";
+	}
+
+	/** 一次最小对话请求的目标地址，用来验证密钥和模型通不通。 */
+	public String chatUrl(String userBaseUrl) {
+		String base = baseUrl(userBaseUrl);
+		return dialect == Dialect.OPENAI ? base + "/chat/completions" : base + "/messages";
+	}
+
+	public Map<String, String> headers(String apiKey) {
+		String key = apiKey == null ? "" : apiKey.trim().replaceAll("\\s+", "");
+		Map<String, String> headers = new LinkedHashMap<>();
+		headers.put("Authorization", "Bearer " + key);
+		if (dialect == Dialect.ANTHROPIC) {
+			headers.put("anthropic-version", ANTHROPIC_VERSION);
+		}
+		return headers;
+	}
+
+	/** 最小请求体：一条用户消息、只要一个 token 的输出。 */
+	public String testBody(String model) {
+		String modelJson = quote(model);
+		if (dialect == Dialect.OPENAI) {
+			return "{\"model\":" + modelJson
+					+ ",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]"
+					+ ",\"max_tokens\":1,\"stream\":false}";
+		}
+		return "{\"model\":" + modelJson
+				+ ",\"max_tokens\":1"
+				+ ",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}";
+	}
+
+	private static String quote(String value) {
+		return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
 	}
 
 	public static AiProvider from(String id) {
@@ -39,28 +103,6 @@ public enum AiProvider {
 			if (provider.id.equalsIgnoreCase(id)) return provider;
 		}
 		return FALLBACK;
-	}
-
-	/** 拉取模型列表的完整地址。 */
-	public String modelsUrl(String baseUrl) {
-		String base = baseUrl == null ? "" : baseUrl.trim();
-		while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-		return base + "/models";
-	}
-
-	/** 除了鉴权之外，这个接口格式要求的请求头。 */
-	public Map<String, String> extraHeaders() {
-		Map<String, String> headers = new LinkedHashMap<>();
-		if (this == ANTHROPIC_COMPATIBLE) {
-			headers.put("anthropic-version", ANTHROPIC_VERSION);
-		}
-		return headers;
-	}
-
-	/** 鉴权头。两家当前都收 Bearer，密钥里的空白一律去掉。 */
-	public String authorization(String apiKey) {
-		String key = apiKey == null ? "" : apiKey.trim().replaceAll("\\s+", "");
-		return "Bearer " + key;
 	}
 
 	public String messageKey() {

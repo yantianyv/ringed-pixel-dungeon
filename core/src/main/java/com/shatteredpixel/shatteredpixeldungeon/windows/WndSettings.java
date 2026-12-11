@@ -788,9 +788,7 @@ public class WndSettings extends WndTabbed {
 		CheckBox chkUpdates;
 		CheckBox chkBetas;
 		CheckBox chkWifi;
-		ColorBlock sepAi;
 		RedButton btnAi;
-		RenderedTextBlock txtAiNotice;
 		ColorBlock sep2;
 		RedButton btnBackupRestore;
 
@@ -856,12 +854,6 @@ public class WndSettings extends WndTabbed {
 				add(chkWifi);
 			}
 
-			//上面一条开关都没有时不画分隔线，免得标题下出现两条线
-			if (chkNews != null || chkUpdates != null || chkBetas != null || chkWifi != null) {
-				sepAi = new ColorBlock(1, 1, 0xFF000000);
-				add(sepAi);
-			}
-
 			btnAi = new RedButton(Messages.get(this, "ai_settings")) {
 				@Override
 				protected void onClick() {
@@ -869,10 +861,6 @@ public class WndSettings extends WndTabbed {
 				}
 			};
 			add(btnAi);
-
-			txtAiNotice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
-			txtAiNotice.hardlight(0x888888);
-			add(txtAiNotice);
 
 			//only shown on Android (iOS has sync, Desktop can access files)
 			if (DeviceCompat.isAndroid()) {
@@ -928,18 +916,8 @@ public class WndSettings extends WndTabbed {
 				pos = chkWifi.bottom();
 			}
 
-			if (sepAi != null){
-				sepAi.size(width, 1);
-				sepAi.y = pos + 2*GAP;
-				pos = sepAi.y + 1;
-
-				btnAi.setRect(0, pos + GAP, width, BTN_HEIGHT);
-				pos = btnAi.bottom();
-
-				txtAiNotice.maxWidth((int)(width - 2*GAP));
-				txtAiNotice.setPos(GAP, pos + GAP);
-				pos = txtAiNotice.bottom() + GAP;
-			}
+			btnAi.setRect(0, pos + GAP, width, BTN_HEIGHT);
+			pos = btnAi.bottom();
 
 			if (sep2 != null){
 				sep2.size(width, 1);

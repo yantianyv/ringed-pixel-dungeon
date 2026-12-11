@@ -2,12 +2,12 @@ package com.shatteredpixel.shatteredpixeldungeon.windows;
 
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
-import com.shatteredpixel.shatteredpixeldungeon.ai.AiModels;
+import com.shatteredpixel.shatteredpixeldungeon.ai.AiApi;
 import com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.watabou.noosa.ui.Component;
+import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -17,25 +17,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * AI 二级菜单：接口格式、Base URL、密钥、模型，全部在这一层改。
+ * AI 二级菜单：供应商、接口地址、密钥、模型，以及一次连通测试。
  *
- * 模型列表来自服务商接口，拉取是异步的，回调里只更新本窗口的文字与缓存。
+ * 地址与密钥是内联输入框，关窗时落盘；兼容类供应商才需要自己填地址。
  */
 public class WndAISettings extends Window {
 
-	private static final int WIDTH = 135;
+	private static final int WIDTH = 160;
 	private static final int GAP = 2;
-	private static final int BTN_HEIGHT = 16;
+	private static final int ROW = 16;
+	private static final int INPUT = 16;
 
 	private RedButton btnProvider;
 	private RedButton btnBaseUrl;
 	private RedButton btnApiKey;
 	private RedButton btnModel;
-	private RedButton btnFetch;
+	private RedButton btnTest;
+	private RenderedTextBlock statusTesting;
+	private RenderedTextBlock statusOk;
+	private RenderedTextBlock statusFail;
 	private RenderedTextBlock notice;
 	private RedButton btnClose;
-
-	private List<String> models = new ArrayList<>();
 
 	public WndAISettings() {
 		super();
@@ -46,13 +48,12 @@ public class WndAISettings extends Window {
 				showProviderPicker();
 			}
 		};
-		btnProvider.text(Messages.get(this, "ai_provider") + ": " + providerLabel());
 		add(btnProvider);
 
 		btnBaseUrl = new RedButton("") {
 			@Override
 			protected void onClick() {
-				WndAISettings.this.showBaseUrlInput();
+				WndAISettings.this.editBaseUrl();
 			}
 		};
 		add(btnBaseUrl);
@@ -60,7 +61,7 @@ public class WndAISettings extends Window {
 		btnApiKey = new RedButton("") {
 			@Override
 			protected void onClick() {
-				WndAISettings.this.showApiKeyInput();
+				WndAISettings.this.editApiKey();
 			}
 		};
 		add(btnApiKey);
@@ -68,18 +69,33 @@ public class WndAISettings extends Window {
 		btnModel = new RedButton("") {
 			@Override
 			protected void onClick() {
-				WndAISettings.this.pickModel();
+				ShatteredPixelDungeon.scene().addToFront(new WndModelList(() -> {
+					refreshLabels();
+					arrange();
+				}));
 			}
 		};
 		add(btnModel);
 
-		btnFetch = new RedButton(Messages.get(this, "ai_model_fetch")) {
+		btnTest = new RedButton(Messages.get(this, "ai_test")) {
 			@Override
 			protected void onClick() {
-				WndAISettings.this.fetchModels();
+				WndAISettings.this.runTest();
 			}
 		};
-		add(btnFetch);
+		add(btnTest);
+
+		//三种结果各建一块文本：文案在构造时定好，避免运行中换字导致量宽出错
+		statusTesting = PixelScene.renderTextBlock(Messages.get(this, "ai_testing"), 6);
+		statusOk = PixelScene.renderTextBlock(Messages.get(this, "ai_test_ok"), 6);
+		statusFail = PixelScene.renderTextBlock(Messages.get(this, "ai_test_fail"), 6);
+		statusOk.hardlight(0x7FBF7F);
+		statusFail.hardlight(0xCF7F7F);
+		statusTesting.hardlight(0xAAAAAA);
+		for (RenderedTextBlock status : new RenderedTextBlock[]{statusTesting, statusOk, statusFail}) {
+			status.visible = false;
+			add(status);
+		}
 
 		notice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
 		notice.hardlight(0x888888);
@@ -97,48 +113,71 @@ public class WndAISettings extends Window {
 		arrange();
 	}
 
-	private String providerLabel() {
-		return Messages.get(this, AiProvider.from(SPDSettings.aiProvider()).messageKey());
+	private AiProvider provider() {
+		return AiProvider.from(SPDSettings.aiProvider());
 	}
 
 	private void refreshLabels() {
-		btnProvider.text(Messages.get(this, "ai_provider") + ": " + providerLabel());
-		btnBaseUrl.text(Messages.get(this, "ai_base_url") + ": " + Messages.get(this,
-				SPDSettings.aiBaseUrl().isEmpty() ? "ai_value_unset" : "ai_value_set"));
-		btnApiKey.text(Messages.get(this, "ai_key") + ": " + Messages.get(this,
-				SPDSettings.aiApiKey().isEmpty() ? "ai_value_unset" : "ai_value_set"));
+		AiProvider provider = provider();
+		btnProvider.text(Messages.get(this, "ai_provider") + ": " + Messages.get(this, provider.messageKey()));
+
 		String model = SPDSettings.aiModel();
 		btnModel.text(Messages.get(this, "ai_model") + ": "
 				+ (model.isEmpty() ? Messages.get(this, "ai_model_none") : model));
-		arrange();
+
+		btnBaseUrl.text(Messages.get(this, "ai_base_url") + ": "
+				+ Messages.get(this, SPDSettings.aiBaseUrl().isEmpty() ? "ai_unset" : "ai_set"));
+		btnApiKey.text(Messages.get(this, "ai_key") + ": "
+				+ Messages.get(this, SPDSettings.aiApiKey().isEmpty() ? "ai_unset" : "ai_set"));
+
+		//兼容类供应商才要自己填地址
+		btnBaseUrl.visible = provider.needsBaseUrl();
 	}
 
 	private void arrange() {
 		float pos = GAP;
 
-		btnProvider.setRect(0, pos, WIDTH, BTN_HEIGHT);
-		pos = btnProvider.bottom() + GAP;
+		btnProvider.setRect(0, pos, WIDTH, ROW);
+		pos = btnProvider.bottom() + 2*GAP;
 
-		btnBaseUrl.setRect(0, pos, WIDTH, BTN_HEIGHT);
-		pos = btnBaseUrl.bottom() + GAP;
+		if (btnBaseUrl.visible) {
+			btnBaseUrl.setRect(0, pos, WIDTH, ROW);
+			pos = btnBaseUrl.bottom() + GAP;
+		}
 
-		btnApiKey.setRect(0, pos, WIDTH, BTN_HEIGHT);
-		pos = btnApiKey.bottom() + GAP;
+		btnApiKey.setRect(0, pos, WIDTH, ROW);
+		pos = btnApiKey.bottom() + 2*GAP;
 
-		btnModel.setRect(0, pos, WIDTH, BTN_HEIGHT);
+		btnModel.setRect(0, pos, WIDTH, ROW);
 		pos = btnModel.bottom() + GAP;
 
-		btnFetch.setRect(0, pos, WIDTH, BTN_HEIGHT);
-		pos = btnFetch.bottom() + GAP;
+		btnTest.setRect(0, pos, WIDTH, ROW);
+		pos = btnTest.bottom() + GAP;
+
+		//三种状态叠在同一位置，只显示其中一个
+		for (RenderedTextBlock status : new RenderedTextBlock[]{statusTesting, statusOk, statusFail}) {
+			status.maxWidth(WIDTH);
+			status.setPos(0, pos);
+		}
+		if (statusTesting.visible || statusOk.visible || statusFail.visible) {
+			pos += Math.max(statusTesting.height(), Math.max(statusOk.height(), statusFail.height())) + GAP;
+		}
 
 		notice.maxWidth(WIDTH);
 		notice.setPos(0, pos);
 		pos = notice.bottom() + 2*GAP;
 
-		btnClose.setRect(0, pos, WIDTH, BTN_HEIGHT);
+		btnClose.setRect(0, pos, WIDTH, ROW);
 		pos = btnClose.bottom() + GAP;
 
 		resize(WIDTH, (int) Math.ceil(pos));
+	}
+
+	private void showStatus(RenderedTextBlock show) {
+		statusTesting.visible = show == statusTesting;
+		statusOk.visible = show == statusOk;
+		statusFail.visible = show == statusFail;
+		arrange();
 	}
 
 	private void showProviderPicker() {
@@ -154,130 +193,103 @@ public class WndAISettings extends Window {
 			@Override
 			protected void onSelect(int index) {
 				SPDSettings.aiProvider(providers[index].id());
-				//换了接口格式，之前的模型名不一定还在，清掉重选
+				//换了服务商，之前的模型名不一定还在
 				SPDSettings.aiModel("");
-				models.clear();
 				refreshLabels();
+				arrange();
 			}
 		});
 	}
 
-	private void showBaseUrlInput() {
+	private void editBaseUrl() {
 		ShatteredPixelDungeon.scene().addToFront(new WndTextInput(
 				Messages.get(this, "ai_base_url_title"),
 				Messages.get(this, "ai_base_url_body"),
 				SPDSettings.aiBaseUrl(),
 				300,
 				false,
-				Messages.get(this, "ai_key_confirm"),
-				Messages.get(this, "ai_key_clear")) {
+				Messages.get(this, "ai_confirm"),
+				Messages.get(this, "ai_clear")) {
 			@Override
 			public void onSelect(boolean positive, String text) {
+				//负向按钮是清除，不是取消
 				SPDSettings.aiBaseUrl(positive ? text.trim() : "");
 				refreshLabels();
+				arrange();
 			}
 		});
 	}
 
-	private void showApiKeyInput() {
+	private void editApiKey() {
 		ShatteredPixelDungeon.scene().addToFront(new WndTextInput(
 				Messages.get(this, "ai_key_title"),
 				Messages.get(this, "ai_key_body"),
 				SPDSettings.aiApiKey(),
 				512,
 				false,
-				Messages.get(this, "ai_key_confirm"),
-				Messages.get(this, "ai_key_clear")) {
+				Messages.get(this, "ai_confirm"),
+				Messages.get(this, "ai_clear")) {
 			@Override
 			public void onSelect(boolean positive, String text) {
 				SPDSettings.aiApiKey(positive ? text.trim() : "");
 				refreshLabels();
+				arrange();
 			}
 		});
 	}
 
-	private void pickModel() {
-		if (models.isEmpty()) {
-			fetchModels();
-			return;
-		}
-		ShatteredPixelDungeon.scene().addToFront(new WndModelList(models, SPDSettings.aiModel(),
-				modelId -> {
-					SPDSettings.aiModel(modelId);
-					refreshLabels();
-				}));
-	}
+	private void runTest() {
+		btnTest.enable(false);
+		showStatus(statusTesting);
 
-	private void fetchModels() {
-		btnFetch.text(Messages.get(this, "ai_model_fetching"));
-		btnFetch.enable(false);
-		arrange();
-		AiModels.fetch(new AiModels.Callback() {
-
+		AiApi.testModel(new AiApi.TestCallback() {
 			@Override
-			public void onModels(List<String> modelIds) {
-				btnFetch.text(Messages.get(WndAISettings.this, "ai_model_fetch"));
-				btnFetch.enable(true);
-				models.clear();
-				models.addAll(modelIds);
-				pickModel();
+			public void onResult(boolean reachable, String detail) {
+				btnTest.enable(true);
+				GLog.i("ai test: " + detail);
+				showStatus(reachable ? statusOk : statusFail);
 			}
 
 			@Override
 			public void onFailure(String reason) {
-				btnFetch.text(Messages.get(WndAISettings.this, "ai_model_fetch"));
-				btnFetch.enable(true);
-				//失败细节进日志；按钮回到常态，再点即重试
-				GLog.w("ai models: " + reason);
-				btnFetch.text(Messages.get(WndAISettings.this, "ai_model_fetch"));
+				btnTest.enable(true);
+				GLog.w("ai test: " + reason);
+				showStatus(statusFail);
 			}
 		});
 	}
 
-	/** 失败原因翻成一句短话：玩家看得懂，也不把底层异常原文晾在界面上。 */
-	private String failureText(String reason) {
-		if ("missing base url".equals(reason)) return Messages.get(this, "ai_missing_base_url");
-		if ("missing api key".equals(reason)) return Messages.get(this, "ai_missing_api_key");
-		if ("empty model list".equals(reason)) return Messages.get(this, "ai_empty_list");
-		if ("cancelled".equals(reason)) return Messages.get(this, "ai_unknown_error");
-		if (reason != null && reason.startsWith("HTTP ")) {
-			return Messages.get(this, "ai_http_error", reason.substring(5));
-		}
-		return Messages.get(this, "ai_connect_failed");
-	}
-
-	/** 可滚动的模型列表；只回传被选中的模型名。 */
-	public interface ModelPicked {
-		void onPicked(String modelId);
-	}
-
+	/** 模型列表子界面：拉取按钮在这里，列表拉不到就先只显示状态。 */
 	private static class WndModelList extends Window {
 
 		private static final int WIDTH = 135;
 		private static final int ROW = 14;
 
-		WndModelList(List<String> modelIds, String current, final ModelPicked callback) {
+		private final Runnable onPicked;
+		private final RedButton btnFetch;
+		private final RenderedTextBlock hint;
+		private Component content;
+		private ScrollPane pane;
+		private final List<ModelRow> rows = new ArrayList<>();
+
+		WndModelList(Runnable onPicked) {
 			super();
+			this.onPicked = onPicked;
 
-			float height = Math.min(ROW * modelIds.size(), PixelScene.uiCamera.height - 20);
+			btnFetch = new RedButton(Messages.get(WndAISettings.class, "ai_model_fetch")) {
+				@Override
+				protected void onClick() {
+					fetch();
+				}
+			};
+			add(btnFetch);
 
-			Component content = new Component();
-			final List<ModelRow> rows = new ArrayList<>();
-			float pos = 0;
-			for (final String id : modelIds) {
-				ModelRow row = new ModelRow(id, id.equals(current), modelId -> {
-					//先关列表再回传，回调里可能会开新窗口
-					hide();
-					callback.onPicked(modelId);
-				});
-				row.setRect(0, pos, WIDTH, ROW);
-				content.addToBack(row);
-				rows.add(row);
-				pos += ROW;
-			}
-			content.setSize(WIDTH, pos);
+			hint = PixelScene.renderTextBlock(Messages.get(WndAISettings.class, "ai_model_empty"), 6);
+			hint.hardlight(0xAAAAAA);
+			add(hint);
 
-			ScrollPane pane = new ScrollPane(content) {
+			content = new Component();
+			pane = new ScrollPane(content) {
 				@Override
 				public void onClick(float x, float y) {
 					for (ModelRow row : rows) {
@@ -289,19 +301,77 @@ public class WndAISettings extends Window {
 				}
 			};
 			add(pane);
-			pane.setRect(0, 0, WIDTH, height);
 
-			resize(WIDTH, (int) Math.ceil(height));
+			resize(WIDTH, 60);
+			arrange(0);
+		}
+
+		private void fetch() {
+			btnFetch.enable(false);
+			AiApi.listModels(new AiApi.ModelsCallback() {
+
+				@Override
+				public void onModels(List<String> modelIds) {
+					btnFetch.enable(true);
+					fill(modelIds);
+				}
+
+				@Override
+				public void onFailure(String reason) {
+					btnFetch.enable(true);
+					GLog.w("ai models: " + reason);
+					hint.visible = true;
+				}
+			});
+		}
+
+		private void fill(List<String> modelIds) {
+			for (ModelRow row : rows) row.killAndErase();
+			rows.clear();
+
+			String current = SPDSettings.aiModel();
+			float pos = 0;
+			for (String id : modelIds) {
+				final String modelId = id;
+				ModelRow row = new ModelRow(id, id.equals(current), picked -> {
+					SPDSettings.aiModel(picked);
+					hide();
+					onPicked.run();
+				});
+				row.setRect(0, pos, WIDTH, ROW);
+				content.addToBack(row);
+				rows.add(row);
+				pos += ROW;
+			}
+			content.setSize(WIDTH, pos);
+			hint.visible = false;
+			arrange(pos);
+		}
+
+		private void arrange(float listHeight) {
+			btnFetch.setRect(0, 0, WIDTH, ROW);
+			hint.setPos(0, btnFetch.bottom() + GAP);
+
+			float top = btnFetch.bottom() + GAP;
+			float height = Math.min(listHeight, PixelScene.uiCamera.height - 60);
+			if (listHeight <= 0) height = 0;
+			pane.setRect(0, top, WIDTH, height);
+
+			resize(WIDTH, (int) Math.ceil(top + height + GAP));
 		}
 	}
 
-	/** 列表里的一行；滚动容器自己不派发点击，所以把触发入口开成 public。 */
+	/** 列表里的一行；滚动容器不自派发点击，所以把触发入口开成 public。 */
 	private static class ModelRow extends RedButton {
 
 		private final String modelId;
-		private final ModelPicked callback;
+		private final Picked callback;
 
-		ModelRow(String modelId, boolean selected, ModelPicked callback) {
+		interface Picked {
+			void onPicked(String modelId);
+		}
+
+		ModelRow(String modelId, boolean selected, Picked callback) {
 			super(modelId + (selected ? " *" : ""), 6);
 			this.modelId = modelId;
 			this.callback = callback;

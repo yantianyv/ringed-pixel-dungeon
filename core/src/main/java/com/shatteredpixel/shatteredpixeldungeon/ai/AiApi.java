@@ -1,0 +1,174 @@
+package com.shatteredpixel.shatteredpixeldungeon.ai;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Net;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 模型服务商的两种只读调用：列模型、发一条最小对话验证连通。
+ *
+ * 请求跑在 libGDX 的网络上，回调落在渲染线程，调用方可以直接改界面。
+ */
+public final class AiApi {
+
+	/** 失败原因已经是短句，可直接给玩家看。 */
+	public interface Failure {
+		void onFailure(String reason);
+	}
+
+	public interface ModelsCallback extends Failure {
+		void onModels(List<String> modelIds);
+	}
+
+	public interface TestCallback extends Failure {
+		void onResult(boolean reachable, String detail);
+	}
+
+	private static final int TIMEOUT_MS = 20000;
+
+	private AiApi() {
+	}
+
+	/** 用当前设置去列表。 */
+	public static void listModels(ModelsCallback callback) {
+		AiProvider provider = AiProvider.from(SPDSettings.aiProvider());
+		listModels(provider, SPDSettings.aiBaseUrl(), SPDSettings.aiApiKey(), callback);
+	}
+
+	public static void listModels(AiProvider provider, String baseUrl, String apiKey,
+			ModelsCallback callback) {
+		if (missingConfig(provider, baseUrl, apiKey, callback)) return;
+
+		Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.GET);
+		request.setUrl(provider.modelsUrl(baseUrl));
+		applyHeaders(request, provider, apiKey);
+
+		send(request, new Net.HttpResponseListener() {
+
+			@Override
+			public void handleHttpResponse(Net.HttpResponse response) {
+				int status = response.getStatus().getStatusCode();
+				if (status < 200 || status >= 300) {
+					callback.onFailure("HTTP " + status);
+					return;
+				}
+				List<String> ids;
+				try {
+					ids = parseModels(response.getResultAsString());
+				} catch (Exception e) {
+					callback.onFailure(e.getClass().getSimpleName());
+					return;
+				}
+				if (ids.isEmpty()) {
+					callback.onFailure("empty model list");
+				} else {
+					callback.onModels(ids);
+				}
+			}
+
+			@Override
+			public void failed(Throwable t) {
+				callback.onFailure(message(t));
+			}
+
+			@Override
+			public void cancelled() {
+				callback.onFailure("cancelled");
+			}
+		});
+	}
+
+	/** 发一条最短的对话请求，只看对方是否接受这个密钥与模型。 */
+	public static void testModel(TestCallback callback) {
+		AiProvider provider = AiProvider.from(SPDSettings.aiProvider());
+		String baseUrl = SPDSettings.aiBaseUrl();
+		String apiKey = SPDSettings.aiApiKey();
+		String model = SPDSettings.aiModel();
+
+		if (missingConfig(provider, baseUrl, apiKey, callback)) return;
+		if (model.isEmpty()) {
+			callback.onFailure("missing model");
+			return;
+		}
+
+		Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.POST);
+		request.setUrl(provider.chatUrl(baseUrl));
+		applyHeaders(request, provider, apiKey);
+		request.setHeader("Content-Type", "application/json");
+		request.setContent(provider.testBody(model));
+
+		send(request, new Net.HttpResponseListener() {
+
+			@Override
+			public void handleHttpResponse(Net.HttpResponse response) {
+				int status = response.getStatus().getStatusCode();
+				if (status >= 200 && status < 300) {
+					callback.onResult(true, "HTTP " + status);
+				} else {
+					callback.onResult(false, "HTTP " + status);
+				}
+			}
+
+			@Override
+			public void failed(Throwable t) {
+				callback.onFailure(message(t));
+			}
+
+			@Override
+			public void cancelled() {
+				callback.onFailure("cancelled");
+			}
+		});
+	}
+
+	private static boolean missingConfig(AiProvider provider, String baseUrl, String apiKey,
+			Failure callback) {
+		if (provider.needsBaseUrl() && (baseUrl == null || baseUrl.trim().isEmpty())) {
+			callback.onFailure("missing base url");
+			return true;
+		}
+		if (apiKey == null || apiKey.trim().isEmpty()) {
+			callback.onFailure("missing api key");
+			return true;
+		}
+		return false;
+	}
+
+	private static void applyHeaders(Net.HttpRequest request, AiProvider provider, String apiKey) {
+		request.setTimeOut(TIMEOUT_MS);
+		request.setHeader("Accept", "application/json");
+		for (Map.Entry<String, String> header : provider.headers(apiKey).entrySet()) {
+			request.setHeader(header.getKey(), header.getValue());
+		}
+	}
+
+	private static void send(Net.HttpRequest request, Net.HttpResponseListener listener) {
+		Gdx.net.sendHttpRequest(request, listener);
+	}
+
+	private static String message(Throwable t) {
+		return t == null || t.getMessage() == null ? "connection failed" : t.getMessage();
+	}
+
+	private static List<String> parseModels(String body) {
+		List<String> ids = new ArrayList<>();
+		JsonValue root = new JsonReader().parse(body);
+		JsonValue data = root.get("data");
+		if (data == null) return ids;
+		for (JsonValue entry = data.child; entry != null; entry = entry.next) {
+			//数组元素多是对象，个别服务商直接给字符串
+			String id = entry.isString() ? entry.asString() : entry.getString("id", null);
+			if (id != null && !id.isEmpty() && !ids.contains(id)) ids.add(id);
+		}
+		Collections.sort(ids);
+		return ids;
+	}
+
+}
