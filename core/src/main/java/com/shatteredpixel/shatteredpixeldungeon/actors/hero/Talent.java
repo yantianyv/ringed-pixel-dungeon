@@ -863,6 +863,8 @@ public enum Talent {
 
         if (talent == HEIGHTENED_SENSES || talent == FARSIGHT || talent == DIVINE_SENSE) {
             Dungeon.observe();
+            //点了感知类天赋要立刻把新看到的怪刷出来，否则要等下一回合
+            Dungeon.hero.checkVisibleMobs();
         }
 
         if (talent == TWIN_UPGRADES || talent == DESPERATE_POWER

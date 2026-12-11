@@ -25,6 +25,8 @@
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.watabou.utils.Bundle;
 
 import java.util.ArrayList;
@@ -127,6 +129,12 @@ public abstract class ShieldBuff extends Buff {
 			for (ShieldBuff buff : buffs){
 				if (buff.shielding() <= 0) continue;
 				damage = buff.absorbDamage(damage);
+				//护盾被打空时触发「被激怒」天赋
+				if (buff.shielding() <= 0
+						&& target instanceof Hero
+						&& ((Hero) target).hasTalent(Talent.PROVOKED_ANGER)) {
+					Buff.affect(target, Talent.ProvokedAngerTracker.class, 5f);
+				}
 				if (damage == 0) break;
 			}
 		}
