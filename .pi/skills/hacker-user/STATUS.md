@@ -760,3 +760,15 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 下一步（未做）：PLAYER 级命令（必须复用 UI 入口 + 走可见性过滤的视图）、
 动作完成判定（等到 `!Actor.processing() && hero.ready()`）、外部通道鉴权
 （loopback 对同机其它应用可见）。
+
+## 2026-12-12 AI 模型设置入口
+
+「网络设置」（`WndSettings.DataTab`）新增模型供应商 + API 密钥 + 费用提示。
+
+- `ai/AiProvider`：三档 id（openai / deepseek / anthropic），不含调用地址与模型名
+- `SPDSettings`：`KEY_AI_PROVIDER` / `KEY_AI_API_KEY`；密钥 512 字符上限，明文存 prefs
+- 供应商弹窗用 `WndOptions`，密钥输入用 `WndTextInput`（负向按钮 = 删除）
+- 文案在 `messages/ringed/`，键前缀 `windows.wndsettings$datatab.ai_*`
+
+**未做**：真正的调用链（端点/模型/计费）、密钥掩码显示、竖屏验证（模拟器固定横屏）、
+「自动检查新闻」开关在服务下线后仍显示（点了没用，待定是否隐藏）。
