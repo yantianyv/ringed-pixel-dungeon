@@ -58,7 +58,7 @@ public class TormentedSpirit extends Wraith {
         Sample.INSTANCE.play(Assets.Sounds.GHOST);
         yell(Messages.get(this, "thank_you"));
 
-        //50/50 between weapon or armor, always uncursed & enchanted, 50% chance to be +1 if level 0
+        //只掉护甲（本作降低了武器产出）：必然带铭文、不诅咒，0 级时有一半概率 +1
         Item prize;
         prize = Generator.randomArmor();
         ((Armor) prize).inscribe();

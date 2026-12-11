@@ -83,6 +83,20 @@ public class GnollGuard extends Mob {
         super.damage(dmg, src);
     }
 
+    //带工兵的护卫只吃 1/4 伤害，血条上的持续伤害预估也要按同样比例缩
+    @Override
+    public int incomingDOT() {
+        if (!needsIncomingDOTUpdate) {
+            return cachedIncomingDOT;
+        }
+        int dot = super.incomingDOT();
+        if (hasSapper()) {
+            dot /= 4;
+        }
+        cachedIncomingDOT = dot;
+        return cachedIncomingDOT;
+    }
+
     @Override
     public int damageRoll() {
         if (enemy != null && !Dungeon.level.adjacent(pos, enemy.pos)) {
