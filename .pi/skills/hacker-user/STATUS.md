@@ -810,3 +810,18 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 
 **未解决**：窗口里部分中文/拉丁字符串首字符被裁（`正常`→`常`、`mock-mini`→`ock-mini`），
 同一字符串在别处显示正常。影响观感，不影响功能。
+
+## 2026-12-12 文字漏字根因：网络回调不在渲染线程
+
+**症状**：HTTP 回调里设置的文字漏字（`mock-large`→`ock-large`、`正常`→`常`），
+同一字符串在渲染线程上创建的控件里显示正常。
+
+**根因**：`Gdx.net` 的 `HttpResponseListener` 跑在非渲染线程。回调里新建/改写
+`RenderedText` 会走 `PlatformSupport.getFont()` → 共享 `PixmapPacker` 打包字形、
+上传贴图；在非 GL 线程上做这些，字形画不出来（占位但空白）。
+
+**修法**：`ai/AiApi.onRender(...)` 把所有回调经 `ShatteredPixelDungeon.runOnRenderThread`
+排回渲染线程。**新增任何网络回调（新闻、更新、以后的 AI 调用）都要照此处理。**
+
+**旁证**：`services/news` 的回调也没切线程（`NewsScene` 里直接改 UI），
+只是它改的是中文长句、字形早已打包，没暴露出来——同类隐患。
