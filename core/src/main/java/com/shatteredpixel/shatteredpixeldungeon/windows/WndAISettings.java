@@ -259,22 +259,33 @@ public class WndAISettings extends Window {
 		});
 	}
 
-	/** 模型列表子界面：拉取按钮在这里，列表拉不到就先只显示状态。 */
+	/**
+	 * 模型列表子界面：拉取按钮在最上面，下面最多铺 5 行。
+	 *
+	 * 不用 ScrollPane：它的内容相机总是贴着可视区底部，列表会从下往上排，
+	 * 与其对着它的对齐较劲，不如只铺够一屏的数量。
+	 */
 	private static class WndModelList extends Window {
 
 		private static final int WIDTH = 135;
-		private static final int ROW = 14;
+		private static final int ROW = 18;
+		private static final int MAX_ROWS = 5;
 
 		private final Runnable onPicked;
 		private final RedButton btnFetch;
 		private final RenderedTextBlock hint;
-		private Component content;
-		private ScrollPane pane;
 		private final List<ModelRow> rows = new ArrayList<>();
 
+		private final List<String> models;
+
 		WndModelList(Runnable onPicked) {
+			this(onPicked, new ArrayList<>());
+		}
+
+		WndModelList(Runnable onPicked, List<String> models) {
 			super();
 			this.onPicked = onPicked;
+			this.models = models;
 
 			btnFetch = new RedButton(Messages.get(WndAISettings.class, "ai_model_fetch")) {
 				@Override
@@ -286,24 +297,27 @@ public class WndAISettings extends Window {
 
 			hint = PixelScene.renderTextBlock(Messages.get(WndAISettings.class, "ai_model_empty"), 6);
 			hint.hardlight(0xAAAAAA);
+			hint.maxWidth(WIDTH);
 			add(hint);
 
-			content = new Component();
-			pane = new ScrollPane(content) {
-				@Override
-				public void onClick(float x, float y) {
-					for (ModelRow row : rows) {
-						if (row.inside(x, y)) {
-							row.activate();
-							break;
-						}
-					}
-				}
-			};
-			add(pane);
+			if (!models.isEmpty()) buildRows();
+			arrange();
+		}
 
-			resize(WIDTH, 60);
-			arrange(0);
+		private void buildRows() {
+			String current = SPDSettings.aiModel();
+			int shown = Math.min(models.size(), MAX_ROWS);
+			for (int i = 0; i < shown; i++) {
+				final String modelId = models.get(i);
+				ModelRow row = new ModelRow(modelId, modelId.equals(current), picked -> {
+					SPDSettings.aiModel(picked);
+					hide();
+					onPicked.run();
+				});
+				add(row);
+				rows.add(row);
+			}
+			hint.visible = shown == 0;
 		}
 
 		private void fetch() {
@@ -313,7 +327,9 @@ public class WndAISettings extends Window {
 				@Override
 				public void onModels(List<String> modelIds) {
 					btnFetch.enable(true);
-					fill(modelIds);
+					//列表在窗口构造时就摆好，运行中再往已显示的窗口里塞文字会掉字形
+					hide();
+					ShatteredPixelDungeon.scene().addToFront(new WndModelList(onPicked, modelIds));
 				}
 
 				@Override
@@ -321,43 +337,29 @@ public class WndAISettings extends Window {
 					btnFetch.enable(true);
 					GLog.w("ai models: " + reason);
 					hint.visible = true;
+					arrange();
 				}
 			});
 		}
 
-		private void fill(List<String> modelIds) {
-			for (ModelRow row : rows) row.killAndErase();
-			rows.clear();
-
-			String current = SPDSettings.aiModel();
+		private void arrange() {
 			float pos = 0;
-			for (String id : modelIds) {
-				final String modelId = id;
-				ModelRow row = new ModelRow(id, id.equals(current), picked -> {
-					SPDSettings.aiModel(picked);
-					hide();
-					onPicked.run();
-				});
-				row.setRect(0, pos, WIDTH, ROW);
-				content.addToBack(row);
-				rows.add(row);
-				pos += ROW;
+
+			btnFetch.setRect(0, pos, WIDTH, ROW);
+			pos = btnFetch.bottom() + GAP;
+
+			if (!rows.isEmpty()) {
+				for (ModelRow row : rows) {
+					row.setRect(0, pos, WIDTH, ROW);
+					pos = row.bottom();
+				}
+			} else {
+				hint.setPos(0, pos);
+				pos = hint.bottom();
 			}
-			content.setSize(WIDTH, pos);
-			hint.visible = false;
-			arrange(pos);
-		}
+			pos += GAP;
 
-		private void arrange(float listHeight) {
-			btnFetch.setRect(0, 0, WIDTH, ROW);
-			hint.setPos(0, btnFetch.bottom() + GAP);
-
-			float top = btnFetch.bottom() + GAP;
-			float height = Math.min(listHeight, PixelScene.uiCamera.height - 60);
-			if (listHeight <= 0) height = 0;
-			pane.setRect(0, top, WIDTH, height);
-
-			resize(WIDTH, (int) Math.ceil(top + height + GAP));
+			resize(WIDTH, (int) Math.ceil(pos));
 		}
 	}
 
@@ -365,6 +367,7 @@ public class WndAISettings extends Window {
 	private static class ModelRow extends RedButton {
 
 		private final String modelId;
+		private final String label;
 		private final Picked callback;
 
 		interface Picked {
@@ -375,10 +378,7 @@ public class WndAISettings extends Window {
 			super(modelId + (selected ? " *" : ""), 6);
 			this.modelId = modelId;
 			this.callback = callback;
-		}
-
-		void activate() {
-			onClick();
+			this.label = modelId + (selected ? " *" : "");
 		}
 
 		@Override
