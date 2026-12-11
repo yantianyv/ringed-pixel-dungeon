@@ -611,3 +611,19 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 
 **设备验证受阻**：本轮 MuMu 起不来（`vmmemNemu` 在跑但 adb 端口未监听），
 上述改动只过了编译，**未做真机/模拟器回归**。
+
+## 2026-12-11 设备回归（MuMu 端口恢复后）
+
+**结论：编译 + 冒烟通过，关键修复用数据验证而非肉眼。**
+
+- APK 安装启动正常，`FATAL EXCEPTION` 0、`NullPointerException` 0
+- 读档：slot 3（骇客/11 层）、slot 5（旅行者/19 层）都能正常载入
+- **`customTerrain` 修复的硬证据**：新增 `layers` 调试命令，在 20 层 CityBoss 返回
+  `level: tiles=1 terrain=1 walls=1 | scene: tiles=1 terrain=1 walls=1`。
+  修复前 scene 侧的 terrain 恒为 0（关卡塞进去的装饰永远不画）
+- 冒烟：连刷 3 只怪 + 掉血 + 走 3 回合，无异常
+- 存档：测试前拍快照 → 测完还原 → `verify` 110 个 .dat 全部可解压
+
+**经验（写进工具）**：视觉验证常被战争迷雾挡住，改看数据更可靠——
+`layers` 直接报 level 侧与 scene 侧各层节点数，两者不一致就是漏加。
+另：模拟器偶尔会被转成横屏，导致按竖屏坐标点击全部落空；点击前先看截图实际尺寸。
