@@ -825,3 +825,17 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 
 **旁证**：`services/news` 的回调也没切线程（`NewsScene` 里直接改 UI），
 只是它改的是中文长句、字形早已打包，没暴露出来——同类隐患。
+
+## 2026-12-12 AI 设置层级与密钥安全（7885f5630）
+
+层级：AI 窗口只放配置（供应商 / Base URL / 密钥 / 模型）；「清除」是挂在密钥行右侧的
+窄按钮；「测试连接」在模型子窗（测的是地址 + 密钥 + 选中模型）。
+
+密钥：已存值不回填输入框，正文显示掩码（`sk-****5e88`）；输入框空着 + 6pt 灰字提示
+「留空保持已保存的密钥」，有内容时隐藏。
+
+**引擎限制记录**：libGDX 的 `TextField.setMessageText` 只在输入框**未聚焦**时绘制，
+而 SPD 的 `TextInput` 构造时就抓焦点并弹键盘（不抓焦点则该输入框无法输入，已实测）。
+所以自带占位文字永远不会显示 → 自己贴文本块 + `update()` 轮询清空状态。
+另外 **直接 `new RenderedTextBlock` 必须自己设 `zoom`**，否则 `word.scale` 为 0、整块不可见
+（`PixelScene.renderTextBlock` 里做的就是 `size*round(defaultZoom*scale)` + `zoom(1/...)`）。
