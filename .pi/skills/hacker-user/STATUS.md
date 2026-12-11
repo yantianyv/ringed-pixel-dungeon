@@ -742,3 +742,21 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 
 **审计结论**：19 张 ringed 图集里只有 `items_ringed` 与 `item_icons_ringed` 是按尺寸
 自动切帧的（现已对齐）；其余都用显式帧矩形，若要逐个核对属于另一轮工作。
+
+## 2026-12-12 游戏能力接口抽象（54a7da30a）
+
+命令不再绑在 HTTP 上，抽象成两层：
+
+```
+api/    Access / Command / Action / Result / Registry / Api    ← 传输无关，无具体命令
+debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
+```
+
+- **权限在注册期把关**：`Registry` 上限 = `DeviceCompat.isDebug() ? DEBUG : PLAYER`，
+  超限不登记。正式包里调试级命令不存在，不是"调用时拒绝"。
+- **线程**：渲染线程直跑；外部线程切过去等结果；批量走 `executeAll` 同帧跑完。
+- `caps` 命令报告权限上限 + 已注册命令清单。
+
+下一步（未做）：PLAYER 级命令（必须复用 UI 入口 + 走可见性过滤的视图）、
+动作完成判定（等到 `!Actor.processing() && hero.ready()`）、外部通道鉴权
+（loopback 对同机其它应用可见）。
