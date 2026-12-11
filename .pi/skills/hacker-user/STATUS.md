@@ -725,3 +725,20 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 
 **未做**：`AlchemyScene` 的安全区（22 处 `Camera.main` 全自定义布局，无真机无法验证，
 做一半更不协调）。`AGENTS.md` 的两条硬规矩仍未写入（该文件有用户未提交改动）。
+
+## 2026-12-12 戒指图标错位（08afc1637）
+
+两个独立的坐标系错误，都已修：
+
+1. **物品贴图 `items_ringed.png`**：Ringed 美术在 16x16 格内居中画（透明边 1~4px），
+   但 `assignRingedItemRect` 的帧矩形从格子左上角起算 → 透明边把可见像素推偏。
+   戒指最明显（左4/上3）。新增 `assignRingedItemRect(item, ox, oy, w, h)` 重载，
+   13 处居中画的美术按实际像素声明。绽放玫瑰/南北绿豆沿用上游矩形（上游本就裁 1 像素）。
+2. **背包角标 `item_icons_ringed.png`**：图集是 **8x8 一格**（14 格，正好对应
+   `Icons.RING_*` 1000~1013），film 却按 16x16 切 → 每个角标既错位又取到隔壁图标。
+   改为 8x8 整格切帧，删掉原先手写的 7 处角标矩形。
+
+**新增调试命令**：`bag` —— 列出背包每件物品的 `image`/`icon` 索引，核对图集帧用。
+
+**审计结论**：19 张 ringed 图集里只有 `items_ringed` 与 `item_icons_ringed` 是按尺寸
+自动切帧的（现已对齐）；其余都用显式帧矩形，若要逐个核对属于另一轮工作。
