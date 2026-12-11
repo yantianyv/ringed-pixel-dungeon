@@ -330,6 +330,25 @@ public class SPDSettings extends GameSettings {
 	public static final String KEY_BETAS	= "betas";
 	public static final String KEY_WIFI     = "wifi";
 
+	public static final String KEY_AI_PROVIDER = "ai_provider";
+	public static final String KEY_AI_API_KEY  = "ai_api_key";
+
+	public static void aiProvider( String value ){
+		put(KEY_AI_PROVIDER, value);
+	}
+
+	public static String aiProvider(){
+		return getString(KEY_AI_PROVIDER, com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider.FALLBACK.id(), 20);
+	}
+
+	public static void aiApiKey( String value ){
+		put(KEY_AI_API_KEY, value == null ? "" : value);
+	}
+
+	public static String aiApiKey(){
+		return getString(KEY_AI_API_KEY, "", 512);
+	}
+
 	public static final String KEY_NEWS_LAST_READ = "news_last_read";
 	
 	public static final String KEY_AD_INTENSITY = "ad_intensity";

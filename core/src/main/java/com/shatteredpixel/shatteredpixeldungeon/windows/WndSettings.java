@@ -30,6 +30,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Languages;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider;
 import com.shatteredpixel.shatteredpixeldungeon.services.news.News;
 import com.shatteredpixel.shatteredpixeldungeon.services.updates.Updates;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.CharSprite;
@@ -788,6 +789,10 @@ public class WndSettings extends WndTabbed {
 		CheckBox chkUpdates;
 		CheckBox chkBetas;
 		CheckBox chkWifi;
+		ColorBlock sepAi;
+		RedButton btnAiProvider;
+		RedButton btnAiKey;
+		RenderedTextBlock txtAiNotice;
 		ColorBlock sep2;
 		RedButton btnBackupRestore;
 
@@ -849,6 +854,29 @@ public class WndSettings extends WndTabbed {
 				add(chkWifi);
 			}
 
+			sepAi = new ColorBlock(1, 1, 0xFF000000);
+			add(sepAi);
+
+			btnAiProvider = new RedButton(Messages.get(this, "ai_provider") + ": " + providerLabel()) {
+				@Override
+				protected void onClick() {
+					showProviderPicker();
+				}
+			};
+			add(btnAiProvider);
+
+			btnAiKey = new RedButton(apiKeyLabel()) {
+				@Override
+				protected void onClick() {
+					showApiKeyInput();
+				}
+			};
+			add(btnAiKey);
+
+			txtAiNotice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
+			txtAiNotice.hardlight(0x888888);
+			add(txtAiNotice);
+
 			//only shown on Android (iOS has sync, Desktop can access files)
 			if (DeviceCompat.isAndroid()) {
 
@@ -867,6 +895,51 @@ public class WndSettings extends WndTabbed {
 				};
 				add(btnBackupRestore);
 			}
+		}
+
+		private String providerLabel() {
+			return Messages.get(this, "ai_provider_" + SPDSettings.aiProvider());
+		}
+
+		private String apiKeyLabel() {
+			return Messages.get(this, "ai_key") + ": " + Messages.get(this,
+					SPDSettings.aiApiKey().isEmpty() ? "ai_key_unset" : "ai_key_set");
+		}
+
+		private void showProviderPicker() {
+			final AiProvider[] providers = AiProvider.values();
+			String[] labels = new String[providers.length];
+			for (int i = 0; i < providers.length; i++) {
+				labels[i] = Messages.get(this, "ai_provider_" + providers[i].id());
+			}
+			ShatteredPixelDungeon.scene().addToFront(new WndOptions(
+					Messages.get(this, "ai_provider_title"),
+					Messages.get(this, "ai_provider_body"),
+					labels) {
+				@Override
+				protected void onSelect(int index) {
+					SPDSettings.aiProvider(providers[index].id());
+					btnAiProvider.text(Messages.get(DataTab.this, "ai_provider") + ": " + providerLabel());
+				}
+			});
+		}
+
+		private void showApiKeyInput() {
+			ShatteredPixelDungeon.scene().addToFront(new WndTextInput(
+					Messages.get(this, "ai_key_title"),
+					Messages.get(this, "ai_key_body"),
+					SPDSettings.aiApiKey(),
+					512,
+					false,
+					Messages.get(this, "ai_key_confirm"),
+					Messages.get(this, "ai_key_clear")) {
+				@Override
+				public void onSelect(boolean positive, String text) {
+					//负向按钮是清除，不是取消
+					SPDSettings.aiApiKey(positive ? text.trim() : "");
+					btnAiKey.text(apiKeyLabel());
+				}
+			});
 		}
 
 		@Override
@@ -897,6 +970,20 @@ public class WndSettings extends WndTabbed {
 			if (chkWifi != null){
 				chkWifi.setRect(0, pos + GAP, width, BTN_HEIGHT);
 				pos = chkWifi.bottom();
+			}
+
+			if (sepAi != null){
+				sepAi.size(width, 1);
+				sepAi.y = pos + 2*GAP;
+				pos = sepAi.y + 1;
+
+				btnAiProvider.setRect(0, pos + GAP, width, BTN_HEIGHT);
+				btnAiKey.setRect(0, pos + 2*GAP + BTN_HEIGHT, width, BTN_HEIGHT);
+				pos = btnAiKey.bottom();
+
+				txtAiNotice.maxWidth((int)(width - 2*GAP));
+				txtAiNotice.setPos(GAP, pos + GAP);
+				pos = txtAiNotice.bottom() + GAP;
 			}
 
 			if (sep2 != null){
