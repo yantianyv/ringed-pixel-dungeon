@@ -217,6 +217,11 @@ public class Golem extends Mob {
             if (!enemyInFOV || canAttack(enemy)) {
                 return super.act(enemyInFOV, justAlerted);
             } else {
+
+                if (handleRecentAttackers()) {
+                    return act(true, justAlerted);
+                }
+
                 enemySeen = true;
                 target = enemy.pos;
 
@@ -246,11 +251,28 @@ public class Golem extends Mob {
                     }
 
                 } else {
-                    spend(TICK);
-                    return true;
+                    //够不着也传不过去时，交给基类的不可达处理（可能换目标）
+                    return handleUnreachableTarget(enemyInFOV, justAlerted);
                 }
 
             }
+        }
+
+        @Override
+        protected boolean handleUnreachableTarget(boolean enemyInFOV, boolean justAlerted) {
+            boolean result = super.handleUnreachableTarget(enemyInFOV, justAlerted);
+
+            //迷路时自己传送一次；潜行玩法（会被玩家刻意追踪）里不随机传送
+            if (state == WANDERING && !(state instanceof Mob.StealthGameplayWandering)) {
+                target = Dungeon.level.randomDestination(Golem.this);
+                if (!Dungeon.bossLevel() && target != -1 && target != pos && selfTeleCooldown <= 0) {
+                    ((GolemSprite) sprite).teleParticles(true);
+                    teleporting = true;
+                    spend(TICK); //换状态已经花掉一回合，这里只补 1
+                }
+            }
+
+            return result;
         }
     }
 
