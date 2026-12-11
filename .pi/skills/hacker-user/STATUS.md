@@ -644,3 +644,14 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 **写脚本踩到的坑**：多层 bash 单引号 + `sed` 反向引用在 Python patch 里被吃掉，导致
 解析静默返回空值（数据明明 1/1 却判 FAIL）。改用 `grep -o | cut` 后正常——
 **解析结果要打印出来自检**，别只看 PASS/FAIL。
+
+**回归脚本扩到 16 项**（820c55881）：新增两项直接验证上轮的半移植修复——
+`step <dir>` 回报 `previousPos`（实测 667→653，记录为 667 ✓）、
+`takehit <dmg>` + `shield <n>` 验证 ShieldBuff 的「被激怒」钩子（provoked=true ✓）。
+
+**踩到的坑**：`talent PROVOKED_ANGER 1` 一开始静默失败——旅行者身上没有战士的 T1 天赋，
+命令只改不插。表现是「护盾破了也不触发」，看起来像功能坏了。命令已改为找不到就插到 T1。
+**教训**：验证失败先怀疑测试手段，别急着改产品代码。
+
+注意：回归脚本会污染被测存档（改天赋、加护盾、掉血），跑前 `adb_saves.sh backup`，
+跑完 `restore`。这轮已按此流程执行，110 个 .dat 校验通过。
