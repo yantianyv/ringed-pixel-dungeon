@@ -387,6 +387,31 @@ public final class DebugServer {
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.updateMap();
                 return "occ 无阴影格(越界兜底)=" + com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap.clampedCells;
             }
+            case "cellmark": {
+                int cell = parts.length > 1 ? Integer.parseInt(parts[1]) : hero.pos;
+                com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.targetedCell(cell, 10f);
+                return "targeted cell at " + cell + ", total="
+                        + com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell.cells.valueList().size();
+            }
+            case "cells": {
+                StringBuilder sb = new StringBuilder("count="
+                        + com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell.cells.valueList().size());
+                for (com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell c
+                        : com.shatteredpixel.shatteredpixeldungeon.effects.TargetedCell.cells.valueList()) {
+                    sb.append(" pos=").append(c.pos);
+                }
+                return sb.toString();
+            }
+            case "qs": {
+                java.lang.reflect.Field f1 = com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton.class
+                        .getDeclaredField("targetingSlot");
+                f1.setAccessible(true);
+                java.lang.reflect.Field f2 = com.shatteredpixel.shatteredpixeldungeon.ui.QuickSlotButton.class
+                        .getDeclaredField("lastTarget");
+                f2.setAccessible(true);
+                Object last = f2.get(null);
+                return "targetingSlot=" + f1.get(null) + " lastTarget=" + (last == null ? "null" : "set");
+            }
             case "layers": {
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene gs =
                         (com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene) Game.scene();
