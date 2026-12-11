@@ -540,3 +540,33 @@ buff 的 icon/name/desc）、`infobuff <类>`（打开该 buff 说明窗）、`b
 **工具**：`tools/adb_saves.sh backup | restore <tar> | verify`。备份/还原全程 `exec-out`
 与 `push`，校验用 gzip 解压而不是 md5。测试机（MuMu）上的存档可以随便折腾，出事就
 `restore .tmp/saves/<时间戳>.tar`。当前 109 个 .dat 全部校验通过。
+
+## 2026-12-09 合并漏吃专项（34b9c36ef / eb3a38ba8 / a0ca6d77d）
+
+用「上游 v4.0.3 源码树 vs 我方」的逐文件 diff 扫了一遍，**补回 9 处被吃掉的行为钩子**。
+共同特征是：字段/存档/消费端都在，只缺中间那一行，编译和运行都不报错。
+
+| 位置 | 丢的是什么 | 表现 |
+|---|---|---|
+| `Char.move` | `previousPos` 赋值 | 恒为 -1 → `Mob.detectionChance` 永远走「非相邻」分支，视野锥失效 |
+| `CharHealthIndicator.target` | 判据被写坏（用了字段而非入参、条件取反） | 精灵复用后血条绑不回去；旧 target 为 null 时 NPE |
+| `CharHealthIndicator.visible` | `incomingDOT() > 0` | 满血但正在燃烧/中毒的怪看不到血条 |
+| `QuickSlotButton.reset` | `targetingSlot = -1` | 按钮销毁后残留旧槽位 |
+| `QuickSlotButton.onClick` | `&& lastTarget != null` | 与上一条叠加 → NPE |
+| `QuickSlotButton.autoAim` | hero/target 空判 | 同上 |
+| `QuickSlotButton.set` | `Item.updateQuickslot()` 被换成 `refresh()` | 背包面板与能力指示器不跟着刷新 |
+| `Toolbar` 快捷袋菜单 | `secondWep()` | 副手武器选不到 |
+| `InventoryPane` ×2 | 右键子窗偏移、面板隐藏时点袋按钮重弹 | 子窗错位、面板弹不回来 |
+| `AttackIndicator`/`DangerIndicator` | `onPointerDown/Up` | 按下无高亮（同族 Loot/Resume 都还在 → 孤立丢失） |
+| `MobSpawner` | 决斗期不刷怪守卫 | 决斗能力进行中被新怪打断 1v1 |
+
+**方法固化**：`tools/merge_audit/gen_diffs.sh`（按目录批量出 diff）+
+`tools/merge_audit/upstream_only.py`（提取上游独有行为行做初筛）。
+**初筛不是结论**：行级匹配会把「我方改成多行块」误判成缺失（`Char.damage` 的 berserk/endure
+就是误报），全仓机械扫出 920 条候选里大部分是改写噪声。真正有效的是**按区域让模型读 diff 做语义
+判断**——UI 区域一轮就找出 12 处真实缺失。
+
+**剩余热点**（上游独有行数量，按多到少）：`scenes/GameScene` 125、`HeroSelectScene` 71、
+`levels/Level` 58、`actors/Char` 47、`ui/Toolbar` 39、`ChaliceOfBlood` 36、`AlchemyScene` 36、
+`DriedRose` 31、`WndRanking` 28、`items/rings/Ring` 26。其中 insets 相关的一大批正好对应
+「刘海适配」这个死角，可以合并处理。
