@@ -627,3 +627,20 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 **经验（写进工具）**：视觉验证常被战争迷雾挡住，改看数据更可靠——
 `layers` 直接报 level 侧与 scene 侧各层节点数，两者不一致就是漏加。
 另：模拟器偶尔会被转成横屏，导致按竖屏坐标点击全部落空；点击前先看截图实际尺寸。
+
+## 2026-12-11 回归脚本（ba7d774df）
+
+`tools/regress.sh [槽位]` 一条命令跑完 14 项检查，失败非零退出：
+
+1. 读档 + `state` 可读
+2. 自定义层两侧数量比对（当前层 + 主动跳到 20 层 CityBoss，要求 terrain>0 且两侧相等）
+3. 标记格 `cellmark` → `save` → 重读，数量必须仍为 1（TargetedCell 持久化）
+4. 刷 2 只怪 + 掉血 + 走 3 回合，`logcat` 里 FATAL/NPE 必须为 0
+5. `qs` 报 QuickSlotButton.targetingSlot 必须为 -1
+6. 存档 gzip 完整性
+
+实测 14/14 PASS。新增诊断命令：`layers`、`cellmark`、`cells`、`qs`。
+
+**写脚本踩到的坑**：多层 bash 单引号 + `sed` 反向引用在 Python patch 里被吃掉，导致
+解析静默返回空值（数据明明 1/1 却判 FAIL）。改用 `grep -o | cut` 后正常——
+**解析结果要打印出来自检**，别只看 PASS/FAIL。
