@@ -570,3 +570,44 @@ buff 的 icon/name/desc）、`infobuff <类>`（打开该 buff 说明窗）、`b
 `levels/Level` 58、`actors/Char` 47、`ui/Toolbar` 39、`ChaliceOfBlood` 36、`AlchemyScene` 36、
 `DriedRose` 31、`WndRanking` 28、`items/rings/Ring` 26。其中 insets 相关的一大批正好对应
 「刘海适配」这个死角，可以合并处理。
+
+## 2026-12-11 第二轮区域复核（97cfc6c2a / e886e8cb6 / caf53021c）
+
+**方法升级**：逐行 diff 太脏（我方把上游一行式改写成多行块会全部误报）。改用
+**标识符级**比对——抽取上游文件里的 `X.class` / `.method(` / 大写常量，看我方同名文件
+是否完全没有该标识符（忽略缩进换行）。`Char.java` 从 Line 级 48 条误报降到 1 条真漏。
+脚本：`.tmp/sym_diff.py`（单文件）、`.tmp/sym_global.py`（全库排序）。
+
+**本轮补的**：
+
+| 位置 | 丢的东西 | 后果 |
+|---|---|---|
+| `GameScene` | `customTerrain` 整层（组 + `addCustomTerrain` + 遍历） | 7 处关卡塞进去的装饰全不画（CityBoss 竞技场、MassGrave 石台、RitualSite 石桌、RatKing 雕像、VaultEntrance、AmbitiousImp、CavesBoss），查看窗口还报名字 |
+| `GameScene` | `TargetedCell.cells.valueList()` 恢复循环 | 场景重建后旧标记格成孤儿：不 update、不 killAndErase、不出表；该格再预警时命中旧对象 → 落点高亮永久不可见 |
+| `GameScene` | `checkedCells`/`targetedCells` 的 z 序 | 被放在地形区，比墙/怪物/雾都低 → 高亮被盖住 |
+| `GameScene` | `add(Mob)` 的 `spendToWhole()` | 刷怪/召唤/镜像走单参入口时停在半回合，会立刻行动 |
+| `GameScene` | `case RETURN:` 的坑格延迟特效 | 与坠落处理抢时序 |
+| `Level` | `set()` 内联了 `updateCellFlags` 但漏 blob 通知 | 改地形后火/酸/蛛网收不到 `onUpdateCellFlags` |
+| `Level` | `setCellToWater` 用旧语义（该格有无贴图）而非 `allowWater()` | 允许注水的地形被误挡 |
+| `Level` | `tileName/tileDesc` 缺 `HERO_LKD_DR` | 英雄锁门落到默认文案 |
+| `Level` | `TargetedCell` 完全没接（clear/save/restore） | 存档、换层后标记格残留或丢失 |
+| `Char.die` | 死亡标记摘除 | 被其他原因杀死时标记结算与死亡抢状态 |
+| `WndRanking` | 金库物品查看入口（+ 内联 `WndVaultItems`） | 携带逃亡水晶时无法查看被收走的家当 |
+| `ShieldBuff.processDamage` | 护盾破时的 `ProvokedAngerTracker` | **「被激怒」天赋实际不生效**（消费点一直在等一个永远为 null 的 buff） |
+| `Talent` | 感知类天赋升级后的 `checkVisibleMobs()` | 新视野内的怪要等下一回合才出现 |
+
+**核实为误报/有意**：`visibleOutOfFFOV`、`emo.visible` 都在；`Ghoul` 是 Ringed 自写
+partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray 重写；
+`RingOfAccuracy/Evasion/Furor/Tenacity` 随戒指体系替换删除，功能由新戒指
+（`RingOfAgility` 等）承接且已接线。
+
+**仍未做**：
+- `Healing` 缺 VialOfBlood 限流（`bloodVialLimitingLevel`）——我方 `Healing` 重写过，
+  属待拍板项
+- insets/刘海那一批（`StatusPane` 4 个静态断口恒为 0、`GameScene` 硬编码坐标）——
+  需真机验证，模拟器 insets=0 测不出
+- 全库标识符清单还剩 60+ 文件未逐条判断（多为有意魔改），热点：
+  `HeroSelectScene`、`AlchemyScene`、`DriedRose`、`Golem`、`WandOfFireblast`、`WndHero`
+
+**设备验证受阻**：本轮 MuMu 起不来（`vmmemNemu` 在跑但 adb 端口未监听），
+上述改动只过了编译，**未做真机/模拟器回归**。
