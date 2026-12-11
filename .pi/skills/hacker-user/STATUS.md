@@ -772,3 +772,24 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 
 **未做**：真正的调用链（端点/模型/计费）、密钥掩码显示、竖屏验证（模拟器固定横屏）、
 「自动检查新闻」开关在服务下线后仍显示（点了没用，待定是否隐藏）。
+
+## 2026-12-12 AI 设置改二级菜单 + 模型拉取（f78097887）
+
+「网络设置」只剩一个 **AI 设置** 入口，点开二级菜单：接口格式 / Base URL / API 密钥 /
+模型 / 拉取模型列表。
+
+- 接口格式：`OpenAI 兼容`、`Anthropic 兼容`（`ai/AiProvider`），两者都需用户填 Base URL，
+  含义是接口根（到 `/v1` 为止），拉取请求 `{Base URL}/models`
+- 鉴权头取自官方 SDK 源码（platform.openai.com 与 docs.anthropic.com 在本机被区域/CF 拦）：
+  `GET /models` + `Authorization: Bearer <key>`；Anthropic 另带 `anthropic-version`
+  （值取 anthropic-sdk-python `_constants.ANTHROPIC_API_VERSION`，2026-12 为 `2026-10-21`）
+- `ai/AiModels`：Gdx.net 异步拉取，`data[].id` 排序，回调在渲染线程
+- 模型选择是可滚动列表（ScrollPane + 自建行类，滚动容器不派发点击，行类开 public 触发口）
+- prefs 键：`ai_provider` / `ai_base_url` / `ai_api_key` / `ai_model`
+
+**已知引擎问题（未解决）**：窗口正文/居中标签里，本会话首次出现的汉字会丢开头 1~3 个字
+（`重新拉取` 显示成 `新拉取`、`连不上服务商` 显示成 `服务商`），而同一字符串放进设置页
+那段 6pt 提示语位置能完整显示。预量字形无效。因此错误细节只写 `GLog`，不铺在界面上。
+
+**未做**：真正的对话调用链；明文 HTTP 被 targetSdk 34 拦（自建 Ollama 之类要开
+`usesCleartextTraffic`，这次只为测试临时开过并已还原）；竖屏未验。
