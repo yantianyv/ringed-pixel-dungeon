@@ -185,6 +185,7 @@ public class GameScene extends PixelScene {
 
     private Group terrain;
     private Group customTiles;
+    private Group customTerrain;
     //所有自定义图块层都要在 updateMap 时刷新，否则地形变化后它们不会重绘
     private ArrayList<Tilemap> customTilemaps = new ArrayList<>();
     private Group levelVisuals;
@@ -279,11 +280,6 @@ public class GameScene extends PixelScene {
         ripples = new Group();
         terrain.add(ripples);
 
-        checkedCells = new Group();
-        add(checkedCells);
-        targetedCells = new Group();
-        add(targetedCells);
-
         DungeonTileSheet.setupVariance(Dungeon.level.map.length, Dungeon.seedCurDepth());
 
         tiles = new DungeonTerrainTilemap();
@@ -292,8 +288,15 @@ public class GameScene extends PixelScene {
         customTiles = new Group();
         terrain.add(customTiles);
 
+        customTerrain = new Group();
+        terrain.add(customTerrain);
+
         for (CustomTilemap visual : Dungeon.level.customTiles) {
             addCustomTile(visual);
+        }
+
+        for (CustomTilemap visual : Dungeon.level.customTerrain) {
+            addCustomTerrain(visual);
         }
 
         visualGrid = new GridTileMap();
@@ -374,6 +377,19 @@ public class GameScene extends PixelScene {
 
         add(overFogEffects);
 
+        checkedCells = new Group();
+        add(checkedCells);
+
+        //场景重建时，把仍登记在 TargetedCell.cells 里的标记格捡回场景图。
+        //否则它们成为孤儿：不会被 updateTick、不会 killAndErase，也不会移出 cells，
+        //导致该格后续再预警时命中旧对象而永远不显示。
+        targetedCells = new Group();
+        add(targetedCells);
+        for (TargetedCell cell : TargetedCell.cells.valueList()) {
+            cell.reset(cell.pos, cell.time);
+            targetedCells.add(cell);
+        }
+
         statuses = new Group();
         add(statuses);
 
@@ -452,7 +468,17 @@ public class GameScene extends PixelScene {
                 new Flare(5, 16).color(0xFFFF00, true).show(hero, 4f);
                 break;
             case RETURN:
-                ScrollOfTeleportation.appearVFX(Dungeon.hero);
+                if (Dungeon.level.pit[Dungeon.hero.pos] && !Dungeon.hero.flying) {
+                    //落在坑格上时延到渲染帧再放特效，否则会和坠落处理抢时序
+                    ShatteredPixelDungeon.runOnRenderThread(new Callback() {
+                        @Override
+                        public void call() {
+                            ScrollOfTeleportation.appearVFX(Dungeon.hero);
+                        }
+                    });
+                } else {
+                    ScrollOfTeleportation.appearVFX(Dungeon.hero);
+                }
                 break;
             case DESCEND:
             case FALL:
@@ -958,6 +984,12 @@ public class GameScene extends PixelScene {
         customTilemaps.add(t);
     }
 
+    public void addCustomTerrain(CustomTilemap visual) {
+        Tilemap t = visual.create();
+        customTerrain.add(t);
+        customTilemaps.add(t);
+    }
+
     public void addCustomWall(CustomTilemap visual) {
         Tilemap t = visual.create();
         customWalls.add(t);
@@ -1104,6 +1136,8 @@ public class GameScene extends PixelScene {
         if (scene != null) {
             scene.addMobSprite(mob);
             Actor.add(mob);
+            //单参入场的怪（刷怪、召唤、镜像）同样对齐到整回合，否则会在半回合里立刻行动
+            mob.spendToWhole();
         }
     }
 
