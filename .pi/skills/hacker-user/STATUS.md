@@ -686,3 +686,18 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 `Generator`/`ItemSpriteSheet` 的差异均属有意魔改（戒指体系、charge 体系、性能重写、节日表）。
 
 剩余未逐条判断的还有 ~60 文件，但从四批结果看都是同类有意魔改。
+
+## 2026-12-11 第五批区域复核（03211e08c）
+
+- `GnollGuard` 少了 `incomingDOT()` 覆写：它只吃 1/4 伤害（`damage` 里已缩），
+  但血条上的持续伤害预估仍按全额算 → 与实际掉血对不上
+- `TormentedSpirit` 只掉护甲是**有意**（`298427ec9 进一步降低武器爆率`），
+  但注释还写着「50/50 武器或护甲、必然附魔」→ 已改成与实现一致（注释只写当前状态）
+
+核实为有意/无缺口：`SupporterScene`（署名与赞助文案已本地化为 yantianyv、图标换 RING_STRING）、
+`GnollGuard` 掉落改投石、`ItemSpriteSheet` 的 RING_ACCURACY/EVASION 等随戒指体系删除、
+`SacrificeRoom`/`TrapsRoom`/`SecretMazeRoom` 用到的 API 我方都有。
+
+**遗留设计题**：`MirrorImage`/`PrismaticImage` 原先用 `RingOfAccuracy/Evasion` 的倍率
+镜像英雄命中/闪避；这两个戒指随体系替换被删，镜像现在拿不到那部分加成。
+我方 `RingOfAgility` 是概率型机制，不能直接套倍率——是否给镜像补等效换算需要拍板。
