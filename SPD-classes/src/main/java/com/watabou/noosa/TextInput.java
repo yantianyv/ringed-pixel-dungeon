@@ -161,6 +161,11 @@ public class TextInput extends Component {
 		//fires any time the clipboard is updated via cut or copy, do nothing by default
 	}
 
+	/** 空内容时显示的灰色提示文字。 */
+	public void setPlaceholder(String placeholder){
+		textField.setMessageText(placeholder);
+	}
+
 	public void setText(String text){
 		textField.setText(text);
 		textField.setCursorPosition(textField.getText().length());

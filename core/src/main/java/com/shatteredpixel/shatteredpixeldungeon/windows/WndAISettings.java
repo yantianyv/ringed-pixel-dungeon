@@ -6,6 +6,8 @@ import com.shatteredpixel.shatteredpixeldungeon.ai.AiApi;
 import com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
+import com.watabou.noosa.TextInput;
+import com.watabou.utils.DeviceCompat;
 import com.watabou.noosa.ui.Component;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
@@ -27,12 +29,13 @@ public class WndAISettings extends Window {
 	private static final int GAP = 2;
 	private static final int ROW = 16;
 	private static final int INPUT = 16;
+	private static final int CLEAR_W = 40;
 
 	private RedButton btnProvider;
 	private RedButton btnBaseUrl;
 	private RedButton btnApiKey;
+	private RedButton btnClearKey;
 	private RedButton btnModel;
-	private RedButton btnTest;
 	private RenderedTextBlock notice;
 	private RedButton btnClose;
 
@@ -63,6 +66,14 @@ public class WndAISettings extends Window {
 		};
 		add(btnApiKey);
 
+		btnClearKey = new RedButton(Messages.get(this, "ai_clear_confirm")) {
+			@Override
+			protected void onClick() {
+				WndAISettings.this.clearApiKey();
+			}
+		};
+		add(btnClearKey);
+
 		btnModel = new RedButton("") {
 			@Override
 			protected void onClick() {
@@ -73,14 +84,6 @@ public class WndAISettings extends Window {
 			}
 		};
 		add(btnModel);
-
-		btnTest = new RedButton(Messages.get(this, "ai_test")) {
-			@Override
-			protected void onClick() {
-				WndAISettings.this.runTest();
-			}
-		};
-		add(btnTest);
 
 		notice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
 		notice.hardlight(0x888888);
@@ -114,6 +117,7 @@ public class WndAISettings extends Window {
 				+ Messages.get(this, SPDSettings.aiBaseUrl().isEmpty() ? "ai_unset" : "ai_set"));
 		btnApiKey.text(Messages.get(this, "ai_key") + ": "
 				+ Messages.get(this, SPDSettings.aiApiKey().isEmpty() ? "ai_unset" : "ai_set"));
+		btnClearKey.visible = !SPDSettings.aiApiKey().isEmpty();
 
 		//兼容类供应商才要自己填地址
 		btnBaseUrl.visible = provider.needsBaseUrl();
@@ -130,14 +134,16 @@ public class WndAISettings extends Window {
 			pos = btnBaseUrl.bottom() + GAP;
 		}
 
-		btnApiKey.setRect(0, pos, WIDTH, ROW);
+		if (btnClearKey.visible) {
+			btnApiKey.setRect(0, pos, WIDTH - CLEAR_W - GAP, ROW);
+			btnClearKey.setRect(WIDTH - CLEAR_W, pos, CLEAR_W, ROW);
+		} else {
+			btnApiKey.setRect(0, pos, WIDTH, ROW);
+		}
 		pos = btnApiKey.bottom() + 2*GAP;
 
 		btnModel.setRect(0, pos, WIDTH, ROW);
-		pos = btnModel.bottom() + GAP;
-
-		btnTest.setRect(0, pos, WIDTH, ROW);
-		pos = btnTest.bottom() + 2*GAP;
+		pos = btnModel.bottom() + 2*GAP;
 
 		notice.maxWidth(WIDTH);
 		notice.setPos(0, pos);
@@ -178,11 +184,15 @@ public class WndAISettings extends Window {
 				300,
 				false,
 				Messages.get(this, "ai_confirm"),
-				Messages.get(this, "ai_clear")) {
+				Messages.get(this, "ai_cancel")) {
+			{
+				fieldHint(this, textBox, Messages.get(WndAISettings.this, "ai_base_url_placeholder"));
+			}
+
 			@Override
 			public void onSelect(boolean positive, String text) {
-				//负向按钮是清除，不是取消
-				SPDSettings.aiBaseUrl(positive ? text.trim() : "");
+				if (!positive) return;
+				SPDSettings.aiBaseUrl(text.trim());
 				refreshLabels();
 				arrange();
 			}
@@ -190,43 +200,85 @@ public class WndAISettings extends Window {
 	}
 
 	private void editApiKey() {
-		ShatteredPixelDungeon.scene().addToFront(new WndTextInput(
+		String saved = SPDSettings.aiApiKey();
+		String body = saved.isEmpty()
+				? Messages.get(this, "ai_key_body")
+				: Messages.get(this, "ai_key_body_saved", maskKey(saved));
+
+		//已保存的密钥不回填到输入框：输入框空着给提示，填了新值保存才替换
+		WndTextInput dialog = new WndTextInput(
 				Messages.get(this, "ai_key_title"),
-				Messages.get(this, "ai_key_body"),
-				SPDSettings.aiApiKey(),
+				body,
+				"",
 				512,
 				false,
 				Messages.get(this, "ai_confirm"),
-				Messages.get(this, "ai_clear")) {
+				Messages.get(this, "ai_cancel")) {
+			{
+				fieldHint(this, textBox, Messages.get(WndAISettings.this, "ai_key_placeholder"));
+			}
+
 			@Override
 			public void onSelect(boolean positive, String text) {
-				SPDSettings.aiApiKey(positive ? text.trim() : "");
+				if (!positive) return;
+				String typed = text.trim();
+				if (typed.isEmpty()) return;   //留空即保持原样
+				SPDSettings.aiApiKey(typed);
 				refreshLabels();
 				arrange();
 			}
-		});
+		};
+		dialog.placeholder(Messages.get(this, "ai_key_placeholder"));
+		ShatteredPixelDungeon.scene().addToFront(dialog);
 	}
 
-	private void runTest() {
-		btnTest.text(Messages.get(this, "ai_testing"));
-		btnTest.enable(false);
-		arrange();
+	/**
+	 * 输入框内的灰色提示。libGDX 只在输入框未聚焦时画自带提示文字，
+	 * 而这里的输入框一打开就聚焦，所以自己贴一块，内容非空时隐藏。
+	 */
+	private static void fieldHint(Window dialog, TextInput box, String text) {
+		FieldHint hint = new FieldHint(text, 6, box);
+		hint.hardlight(0x999999);
+		dialog.add(hint);
+		hint.setPos(box.left() + 3, box.top() + Math.max(0, (box.height() - hint.height()) / 2f));
+	}
 
-		AiApi.testModel(new AiApi.TestCallback() {
-			@Override
-			public void onResult(boolean reachable, String detail) {
-				btnTest.text(Messages.get(WndAISettings.this,
-						reachable ? "ai_test_ok" : "ai_test_fail"));
-				btnTest.enable(true);
-				GLog.i("ai test: " + detail);
-				arrange();
-			}
+	private static class FieldHint extends RenderedTextBlock {
 
+		private final TextInput box;
+
+		FieldHint(String text, int size, TextInput box) {
+			//与 PixelScene.renderTextBlock 一致：字号按设备像素放大、再用 zoom 缩回去
+			super(text, size * Math.round(PixelScene.defaultZoom * DeviceCompat.getRealPixelScaleX()));
+			this.box = box;
+			zoom(1 / (float) Math.round(PixelScene.defaultZoom * DeviceCompat.getRealPixelScaleX()));
+		}
+
+		@Override
+		public void update() {
+			super.update();
+			visible = box.getText() == null || box.getText().isEmpty();
+		}
+	}
+
+	/** 只露头尾，中间按长度打星号。 */
+	private static String maskKey(String key) {
+		if (key.length() <= 8) return "****";
+		return key.substring(0, 3) + "****" + key.substring(key.length() - 4);
+	}
+
+	private void clearApiKey() {
+		ShatteredPixelDungeon.scene().addToFront(new WndOptions(
+				Messages.get(this, "ai_key_clear"),
+				Messages.get(this, "ai_key_clear_body"),
+				Messages.get(this, "ai_clear_confirm"),
+				Messages.get(this, "ai_cancel")) {
 			@Override
-			public void onFailure(String reason) {
-				btnTest.text(Messages.get(WndAISettings.this, "ai_test_fail"));
-				btnTest.enable(true);
-				GLog.w("ai test: " + reason);
+			protected void onSelect(int index) {
+				if (index != 0) return;
+				SPDSettings.aiApiKey("");
+				SPDSettings.aiModel("");
+				refreshLabels();
 				arrange();
 			}
 		});
@@ -246,6 +298,7 @@ public class WndAISettings extends Window {
 
 		private final Runnable onPicked;
 		private final RedButton btnFetch;
+		private final RedButton btnTest;
 		private final RenderedTextBlock hint;
 		private final List<ModelRow> rows = new ArrayList<>();
 
@@ -272,6 +325,14 @@ public class WndAISettings extends Window {
 			hint.hardlight(0xAAAAAA);
 			hint.maxWidth(WIDTH);
 			add(hint);
+
+			btnTest = new RedButton(Messages.get(WndAISettings.class, "ai_test")) {
+				@Override
+				protected void onClick() {
+					runTest();
+				}
+			};
+			add(btnTest);
 
 			if (!models.isEmpty()) buildRows();
 			arrange();
@@ -333,7 +394,36 @@ public class WndAISettings extends Window {
 			}
 			pos += GAP;
 
+			btnTest.setRect(0, pos, WIDTH, ROW);
+			pos = btnTest.bottom() + GAP;
+
 			resize(WIDTH, (int) Math.ceil(pos));
+		}
+
+		/** 测试的是当前配置：地址 + 密钥 + 选中的模型。结果写在按钮上。 */
+		private void runTest() {
+			btnTest.text(Messages.get(WndAISettings.class, "ai_testing"));
+			btnTest.enable(false);
+			arrange();
+
+			AiApi.testModel(new AiApi.TestCallback() {
+				@Override
+				public void onResult(boolean reachable, String detail) {
+					btnTest.text(Messages.get(WndAISettings.class,
+							reachable ? "ai_test_ok" : "ai_test_fail"));
+					btnTest.enable(true);
+					GLog.i("ai test: " + detail);
+					arrange();
+				}
+
+				@Override
+				public void onFailure(String reason) {
+					btnTest.text(Messages.get(WndAISettings.class, "ai_test_fail"));
+					btnTest.enable(true);
+					GLog.w("ai test: " + reason);
+					arrange();
+				}
+			});
 		}
 	}
 

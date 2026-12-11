@@ -227,6 +227,10 @@ public class WndTextInput extends Window {
 		}
 	}
 
+	public void placeholder(String text){
+		if (textBox != null) textBox.setPlaceholder(text);
+	}
+
 	public void onSelect(boolean positive, String text){ }
 
 	@Override
