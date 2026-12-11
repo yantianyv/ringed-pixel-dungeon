@@ -655,3 +655,17 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 
 注意：回归脚本会污染被测存档（改天赋、加护盾、掉血），跑前 `adb_saves.sh backup`，
 跑完 `restore`。这轮已按此流程执行，110 个 .dat 校验通过。
+
+## 2026-12-11 第三批区域复核（5e7cdbe68）
+
+- **`Golem`**：`Hunting.act` 被我方改写过（掉落武器→戒指，有意），但上游 v4 的三段不可达
+  处理一起丢了：①不可见时先 `handleRecentAttackers()` 换目标 ②兜底从 `spend(TICK)` 改回
+  `handleUnreachableTarget()` ③缺 `handleUnreachableTarget` 覆写（迷路时自我传送，潜行玩
+  法除外、受 `selfTeleCooldown` 限制）。已按上游补回
+- **`WndHero`**：buff 列表点击少了点击音效
+- 核实为有意/干净的：`AlchemyScene` 零缺口；`HeroSelectScene` 只剩 insets（待办）；
+  `WandOfFireblast` 是我方性能重写（只在锥形尖端施法、用 `heroDamageIntRange`），
+  6 个"缺失"符号都是被替换掉的上游实现；`Pasty` 是节日表替换（PRIDE→CRAZY_4）；
+  `DriedRose`/`MissileWeapon` 只剩常量名差异
+
+回归仍 16/16 通过；测试前后按 backup → restore → verify 流程，110 个 .dat 完好。
