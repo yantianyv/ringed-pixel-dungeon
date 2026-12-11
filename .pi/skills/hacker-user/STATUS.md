@@ -701,3 +701,27 @@ partner 体系（非上游 GhoulLifeLink）；`ChaliceOfBlood` 是 charge/pray �
 **遗留设计题**：`MirrorImage`/`PrismaticImage` 原先用 `RingOfAccuracy/Evasion` 的倍率
 镜像英雄命中/闪避；这两个戒指随体系替换被删，镜像现在拿不到那部分加成。
 我方 `RingOfAgility` 是概率型机制，不能直接套倍率——是否给镜像补等效换算需要拍板。
+
+## 2026-12-12 拍板结果落地（e049e0faa / a6d0faf5d）
+
+用户拍板的六项已全部落地（血杯保持我方版本，不动）：
+
+1. **血瓶限流**：改为施放瞬间快照等级（`healingLimitedLevel`），与上游一致；旧档布尔字段兼容读取
+2. **镜像灵巧**：`MirrorImage`/`PrismaticImage` 里 `agilityChance(this)` 传的是镜像自己（没戒指）
+   → 恒 0，死代码。改为传英雄 + 系数 0.5（镜像弱于本体）
+3. **饰品拆分**：`TRINKET.classes` 第 14 位恢复为 `ShardOfOblivion`（权重 0，不可获得），
+   饥饿碎片独立成第 18 项。遗忘碎片的 20+ 处 `passiveIDDisabled()` 调用是**上游代码**，
+   删掉反而制造合并冲突，故保持原样（效果恒不触发）
+4. **槽位拆分**：绽放玫瑰借用 `ARTIFACT_ROSE3`(279)、南北绿豆借用 `SEED_SUNGRASS`(404)，
+   像素已搬进 `items_ringed.png` 20/21 槽，新增 `BLOOMING_ROSE`/`NANBEI_LVDOU`。
+   脚本 `tools/sprite_lab/split_item_slot.py`（按常量名解析源索引，目标槽先校验全透明）
+5. **安全区接入**：`StatusPane` 四个断口字段（`heroPaneExtraWidth`/`hpBarMaxWidth`/
+   `buffBarRowMaxWidths`/`buffBarRowAdjusts`）一直被读、从来没人赋值 → 现已由
+   `GameScene` 计算赋值；菜单栏/状态栏/BOSS 血条/快捷栏/物品栏加 insets 偏移，
+   底部安全区补半透明底+点击拦截；`HeroSelectScene` 竖屏按钮行/标题/开始/退出接入。
+   **insets=0 时全部归零，模拟器行为不变**
+6. **服务下线**：`githubUpdates`/`shatteredNews` 的 `supportsUpdates()`/`supportsNews()`
+   返回 false；新闻页无服务时明确提示「本版本不联网取新闻」，不再谎报检查网络
+
+**未做**：`AlchemyScene` 的安全区（22 处 `Camera.main` 全自定义布局，无真机无法验证，
+做一半更不协调）。`AGENTS.md` 的两条硬规矩仍未写入（该文件有用户未提交改动）。
