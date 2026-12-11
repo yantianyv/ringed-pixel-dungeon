@@ -416,6 +416,15 @@ public abstract class Mob extends Char {
         return result;
     }
 
+    @Override
+    public void fixTime(float decrement) {
+        //时间整体前推/后退时，群体警觉的「上次见到玩家」也要跟着走
+        if (swarmAlertRange() > 0) {
+            timeSeenAt -= decrement;
+        }
+        super.fixTime(decrement);
+    }
+
     //FIXME this is sort of a band-aid correction for allies needing more intelligent behaviour
     protected boolean intelligentAlly = false;
 
@@ -1065,6 +1074,18 @@ public abstract class Mob extends Char {
                     Dungeon.hero.sprite.showStatusWithIcon(CharSprite.POSITIVE, Integer.toString(exp), FloatingText.EXPERIENCE);
                 }
                 Dungeon.hero.earnExp(exp, getClass());
+                //金库层靠杀怪推进戒指鉴定：每次 0.2，5 次算一次鉴定
+                if (exp == 0 && Dungeon.level instanceof VaultLevel) {
+                    Item[] rings = {Dungeon.hero.belongings.ring1(), Dungeon.hero.belongings.ring2(),
+                            Dungeon.hero.belongings.ring3(), Dungeon.hero.belongings.ring4(),
+                            Dungeon.hero.belongings.ring5(), Dungeon.hero.belongings.ring6(),
+                            Dungeon.hero.belongings.misc()};
+                    for (Item r : rings) {
+                        if (r instanceof Ring) {
+                            r.onHeroGainExp(0.2f, Dungeon.hero);
+                        }
+                    }
+                }
 
                 if (Dungeon.hero.subClass == HeroSubClass.MONK) {
                     Buff.affect(Dungeon.hero, MonkEnergy.class).gainEnergy(this);

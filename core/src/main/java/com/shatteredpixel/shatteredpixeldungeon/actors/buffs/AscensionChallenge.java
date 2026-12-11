@@ -267,6 +267,13 @@ public class AscensionChallenge extends Buff {
             } else {
                 stacks += 2f;
 
+                //英雄锁上的门要重置，否则可能把敌人关在外面
+                for (int i = 0; i < Dungeon.level.length(); i++) {
+                    if (Dungeon.level.map[i] == Terrain.HERO_LKD_DR) {
+                        Level.set(i, Terrain.DOOR, Dungeon.level);
+                    }
+                }
+
                 //clears any existing mobs from the level and adds one initial one
                 //this helps balance difficulty between levels with lots of mobs left, and ones with few
                 for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {

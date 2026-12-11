@@ -217,7 +217,10 @@ public class Statue extends Mob {
         } else {
             statue = new Statue();
         }
+        //雕像里武器的随机调用次数受鼠骨头饰影响，单独开一个随机流，避免打乱关卡生成的确定性
+        Random.pushGenerator(Random.Long());
         statue.createWeapon(useDecks);
+        Random.popGenerator();
         return statue;
     }
 
