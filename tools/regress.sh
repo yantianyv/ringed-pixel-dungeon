@@ -106,11 +106,36 @@ esac
 # 4c) 护盾破裂应触发「被激怒」天赋（ShieldBuff 钩子）
 cmd "talent PROVOKED_ANGER 1" >/dev/null
 cmd "shield 30" >/dev/null
-hit=$(cmd "takehit 40"); sleep 1
+# 直接走护盾吸收：免伤戒指叠满的角色，走完整伤害管线怎么打都只掉 1 点
+hit=$(cmd "shieldhit 40"); sleep 1
 say "  takehit: $hit"
 case "$hit" in
   *"provoked=true"*)  ok "护盾破裂触发被激怒";;
   *)                  ng "护盾破裂未触发被激怒：$hit";;
+esac
+
+# 4d) 矮人濒死：同伴活着一律拉起，Boss 召唤物必死
+g1=$(cmd "spawn ghoul"); sleep 1
+g2=$(cmd "spawn ghoul"); sleep 1
+id1=$(printf '%s' "$g1" | grep -o 'id=[0-9]*' | cut -d= -f2)
+dmg=$(cmd "damage $id1 999"); sleep 2
+gl=$(cmd ghouls)
+say "  ghoul: $g1 / $g2 / $dmg"
+case "$dmg" in
+  *"alive=true"*)  ok "濒死的矮人不算真死";;
+  *)               ng "矮人没有被拉起：$dmg";;
+esac
+case "$gl" in
+  *"link[pos="*)   ok "同伴挂上了复活链";;
+  *)               ng "复活链没挂上：$gl";;
+esac
+
+bk=$(cmd "spawn dkghoul"); sleep 1
+bid=$(printf '%s' "$bk" | grep -o 'id=[0-9]*' | cut -d= -f2)
+bdmg=$(cmd "damage $bid 999"); sleep 1
+case "$bdmg" in
+  *"alive=false"*) ok "Boss 召唤的矮人不复活";;
+  *)               ng "Boss 召唤物还在复活：$bdmg";;
 esac
 
 # 5) 快捷栏静态状态（reset 后 targetingSlot 必须是 -1）

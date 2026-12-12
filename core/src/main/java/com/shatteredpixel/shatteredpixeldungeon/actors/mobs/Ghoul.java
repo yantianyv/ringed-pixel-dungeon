@@ -238,6 +238,7 @@ public class Ghoul extends Mob {
             if (!candidates.isEmpty()) {
                 Ghoul child = new Ghoul();
                 child.isSummoned = true; // 标记为被召唤的，不提供经验和战利品
+                child.canCreatePartner = false; // 只有自然生成的矮人配对，避免复活期间链式增殖
                 child.partnerID = this.id();
                 this.partnerID = child.id();
                 this.turnsWithoutPartner = 0; // 重置计数器
@@ -288,34 +289,54 @@ public class Ghoul extends Mob {
 
     @Override
     public void die(Object cause) {
+        //濒死：被同类活矮人拉起，不算真死。坠崖、深坑、Boss 召唤物、次数用尽一律走真死
+        if (canBeLifeLinked(cause)) {
+            Ghoul nearby = GhoulLifeLink.searchForHost(this);
+            if (nearby != null) {
+                beingLifeLinked = true;
+                timesDowned++;
+                num_of_revive--;
+                losePartner();
+                Actor.remove(this);
+                Dungeon.level.mobs.remove(this);
+                Buff.append(nearby, GhoulLifeLink.class).set(timesDowned * 5, this);
+                ((GhoulSprite) sprite).crumple();
+                return;
+            }
+        }
+
         beFound();
         invisibility_cooldown = 200;
+        losePartner();
 
         // 被召唤的矮人不提供经验值
         if (isSummoned) {
             int originalEXP = EXP;
             EXP = 0;
             super.die(cause);
-            EXP = originalEXP; // 恢复原始值（虽然已经死亡，但保持一致性）
+            EXP = originalEXP;
             return;
         }
 
-        // 坠落死亡应该总是真正死亡，不应该触发复活机制
-        if (cause == Chasm.class) {
-            losePartner();
-            super.die(cause);
-            return;
-        }
-        if (Dungeon.level.pit[pos]) {
-            losePartner();
-            super.die(cause);
-        } else {
-            losePartner();
-            super.die(cause);
-        }
+        super.die(cause);
+    }
 
+    /**
+     * 能不能进入濒死状态。坠落与深坑必死；Boss 召唤物不复活（矮人王战中会变成无限增援）；
+     * 每只矮人一生只有 {@link #num_of_revive} 次机会。
+     */
+    private boolean canBeLifeLinked(Object cause) {
+        if (cause == Chasm.class || cause == GhoulLifeLink.class) return false;
+        if (Dungeon.level == null || !Dungeon.level.insideMap(pos) || Dungeon.level.pit[pos]) return false;
+        if (properties.contains(Property.BOSS_MINION)) return false;
+        return num_of_revive > 0 && sprite != null;
     }
     
+    public int reviveLeft() { return num_of_revive; }
+    public int downedTimes() { return timesDowned; }
+    public int partnerId() { return partnerID; }
+    public boolean canPair() { return canCreatePartner; }
+
     private void losePartner() {
         if (partnerID != -1) {
             Ghoul partner = (Ghoul) Actor.findById(partnerID);
@@ -356,7 +377,9 @@ public class Ghoul extends Mob {
 
     @Override
     protected void ringpd_extra(boolean enemyInFOV) {
-        // 次数盾机制已移除，由配对与复活机制替代
+        //濒死的矮人不参与逃跑判定，避免在摘除与复活之间切状态
+        if (beingLifeLinked) return;
+        super.ringpd_extra(enemyInFOV);
     }
 
     private class Sleeping extends Mob.Sleeping {
@@ -409,6 +432,13 @@ public class Ghoul extends Mob {
                 return true;
             }
 
+            //濒死的矮人必须还在本层、坐标还合法：换层后旧坐标会直接越界
+            if (Dungeon.level == null || !Dungeon.level.insideMap(ghoul.pos) || depth != Dungeon.depth) {
+                drop();
+                detach();
+                return true;
+            }
+
             if (target.fieldOfView == null) {
                 target.fieldOfView = new boolean[Dungeon.level.length()];
                 Dungeon.level.updateFieldOfView(target, target.fieldOfView);
@@ -453,6 +483,11 @@ public class Ghoul extends Mob {
                 }
                 ghoul.HP = Math.round(ghoul.HT / 10f);
                 ghoul.beingLifeLinked = false;
+                //濒死前可能正处于逃跑状态，复活后从游荡重新开始
+                if (ghoul.state == ghoul.ESCAPING) {
+                    ghoul.state = ghoul.WANDERING;
+                }
+                ghoul.invisibility_cooldown = 0;
                 Actor.add(ghoul);
                 ghoul.timeToNow();
                 Dungeon.level.mobs.add(ghoul);
@@ -468,14 +503,19 @@ public class Ghoul extends Mob {
         }
 
         public void updateVisibility() {
-            if (ghoul != null && ghoul.sprite != null) {
+            if (ghoul != null && ghoul.sprite != null
+                    && Dungeon.level != null && Dungeon.level.insideMap(ghoul.pos)) {
                 ghoul.sprite.visible = Dungeon.level.heroFOV[ghoul.pos];
             }
         }
 
+        public int turnsLeft() { return turnsToRevive; }
+        public int targetPos() { return ghoul == null ? -1 : ghoul.pos; }
+
         public void set(int turns, Ghoul ghoul) {
             this.ghoul = ghoul;
             turnsToRevive = turns;
+            depth = Dungeon.depth;
         }
 
         @Override
@@ -504,12 +544,16 @@ public class Ghoul extends Mob {
 
         private static final String GHOUL = "ghoul";
         private static final String LEFT = "left";
+        private static final String DEPTH = "depth";
+
+        private int depth = -1;
 
         @Override
         public void storeInBundle(Bundle bundle) {
             super.storeInBundle(bundle);
             bundle.put(GHOUL, ghoul);
             bundle.put(LEFT, turnsToRevive);
+            bundle.put(DEPTH, depth);
         }
 
         @Override
@@ -518,6 +562,16 @@ public class Ghoul extends Mob {
             ghoul = (Ghoul) bundle.get(GHOUL);
             ghoul.beingLifeLinked = true;
             turnsToRevive = bundle.getInt(LEFT);
+            depth = bundle.contains(DEPTH) ? bundle.getInt(DEPTH) : Dungeon.depth;
+        }
+
+        /** 结束濒死：摘掉幽灵精灵，标记真死。 */
+        private void drop() {
+            if (ghoul == null) return;
+            ghoul.beingLifeLinked = false;
+            if (ghoul.sprite != null) {
+                ghoul.sprite.killAndErase();
+            }
         }
 
         public static Ghoul searchForHost(Ghoul dieing) {

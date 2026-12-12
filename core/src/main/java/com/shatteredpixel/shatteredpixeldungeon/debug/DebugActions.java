@@ -18,6 +18,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DM300;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.DwarfKing;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Elemental;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Goo;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Ghoul;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu;
@@ -258,6 +259,14 @@ public final class DebugActions {
 					+ " provoked=" + (hero.buff(Talent.ProvokedAngerTracker.class) != null);
 		});
 
+		hero("shieldhit", (hero, command) -> {
+			//直接走护盾吸收，绕开减伤/戒指上限，用来稳定验证护盾破时的钩子
+			int left = com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ShieldBuff
+					.processDamage(hero, command.intArg(0), new Object());
+			return "left=" + left + " shield=" + hero.shielding()
+					+ " provoked=" + (hero.buff(Talent.ProvokedAngerTracker.class) != null);
+		});
+
 		hero("buffs", (hero, command) -> {
 			StringBuilder sb = new StringBuilder();
 			for (Buff b : hero.buffs()) {
@@ -335,6 +344,43 @@ public final class DebugActions {
 			GameScene.add(fish, 1f);
 			Dungeon.level.occupyCell(fish);
 			return "fish id=" + fish.id() + " pos=" + fish.pos + " hp=" + fish.HP;
+		});
+
+		debug("ghouls", command -> {
+			if (Dungeon.level == null) return "no level";
+			StringBuilder sb = new StringBuilder();
+			for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
+				if (!(mob instanceof Ghoul)) continue;
+				Ghoul g = (Ghoul) mob;
+				sb.append("id=").append(g.id())
+						.append(" pos=").append(g.pos)
+						.append(" hp=").append(g.HP).append("/").append(g.HT)
+						.append(" state=").append(g.state)
+						.append(" revive=").append(g.reviveLeft())
+						.append(" downed=").append(g.downedTimes())
+						.append(" partner=").append(g.partnerId())
+						.append(" canPair=").append(g.canPair());
+				for (Ghoul.GhoulLifeLink link : g.buffs(Ghoul.GhoulLifeLink.class)) {
+					sb.append(" link[pos=").append(link.targetPos())
+							.append(",left=").append(link.turnsLeft()).append("]");
+				}
+				sb.append('|');
+			}
+			return sb.length() == 0 ? "no ghoul" : sb.toString();
+		});
+
+		hero("rings", (hero, command) -> {
+			StringBuilder sb = new StringBuilder();
+			for (com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring r
+					: hero.belongings.getEquippedRings()) {
+				sb.append(r.getClass().getSimpleName())
+						.append(" lvl=").append(r.buffedLvl())
+						.append(" eff=").append(r.efficiency())
+						.append('|');
+			}
+			sb.append("defenderMul=")
+					.append(com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfDefender.damageMultiplier(hero));
+			return sb.toString();
 		});
 
 		hero("mobhp", (hero, command) -> {
@@ -637,6 +683,8 @@ public final class DebugActions {
 			case "yog": return new YogDzewa();
 			case "elemental": return new Elemental.FireElemental();
 			case "vaultboss": return new VaultBossElemental();
+			case "ghoul": return new Ghoul();
+			case "dkghoul": return new DwarfKing.DKGhoul();
 			default: return new Bat();
 		}
 	}
