@@ -40,6 +40,7 @@ import com.watabou.glscripts.Script;
 import com.watabou.glwrap.Blending;
 import com.watabou.glwrap.Quad;
 import com.watabou.glwrap.Texture;
+import com.watabou.input.PointerEvent;
 import com.watabou.noosa.ui.Component;
 import com.watabou.utils.DeviceCompat;
 import com.watabou.utils.FileUtils;
@@ -56,9 +57,14 @@ public class TextInput extends Component {
 
 	private NinePatch bg;
 
+	private final boolean multiline;
+
+	private PointerArea taps;
+
 	public TextInput( NinePatch bg, boolean multiline, int size ){
 		super();
 		this.bg = bg;
+		this.multiline = multiline;
 		add(bg);
 
 		//use a custom viewport here to ensure stage camera matches game camera
@@ -147,6 +153,32 @@ public class TextInput extends Component {
 		container.setActor(textField);
 		stage.setKeyboardFocus(textField);
 		Game.platform.setOnscreenKeyboardVisible(true, multiline);
+
+		//按下输入框本身不该把键盘收回去，否则刚聚焦就被收回，打不进字
+		taps = new PointerArea(0, 0, 0, 0) {
+			@Override
+			protected void onPointerDown(PointerEvent event) {
+				PointerEvent.clearKeyboardThisPress = false;
+				focus();
+			}
+		};
+		taps.blockLevel = PointerArea.NEVER_BLOCK;
+		taps.visible = true; //只是可见性标记，PointerArea 的 isActive() 依赖它
+		add(taps);
+	}
+
+	/** 聚焦输入框并唤出键盘。 */
+	public void focus(){
+		stage.setKeyboardFocus(textField);
+		Game.platform.setOnscreenKeyboardVisible(true, multiline);
+	}
+
+	/** 取消聚焦并收起键盘，空输入框会重新显示灰色提示。 */
+	public void unfocus(){
+		if (stage.getKeyboardFocus() == textField){
+			stage.setKeyboardFocus(null);
+		}
+		Game.platform.setOnscreenKeyboardVisible(false, false);
 	}
 
 	public void enterPressed(){
@@ -161,11 +193,11 @@ public class TextInput extends Component {
 		//fires any time the clipboard is updated via cut or copy, do nothing by default
 	}
 
-	/** 空内容时显示的灰色提示文字。 */
-	public void setPlaceholder(String placeholder){
-		textField.setMessageText(placeholder);
-	}
-
+	/** 未聚焦且为空时显示的灰色提示文字。字体在创建时按空文本选定，非 ASCII 会显示成问号。 */
+	public void setPlaceholder(String placeholder){
+		textField.setMessageText(placeholder);
+	}
+
 	public void setText(String text){
 		textField.setText(text);
 		textField.setCursorPosition(textField.getText().length());
@@ -207,6 +239,13 @@ public class TextInput extends Component {
 	@Override
 	protected void layout() {
 		super.layout();
+
+		if (taps != null){
+			taps.x = 0;
+			taps.y = 0;
+			taps.width = width;
+			taps.height = height;
+		}
 
 		float contX = x;
 		float contY = y;

@@ -227,10 +227,15 @@ public class WndTextInput extends Window {
 		}
 	}
 
-	public void placeholder(String text){
-		if (textBox != null) textBox.setPlaceholder(text);
-	}
-
+	public void placeholder(String text){
+		if (textBox != null) textBox.setPlaceholder(text);
+	}
+
+	/** 打开时不抓焦点：空输入框显示灰色提示，点一下才进入编辑。 */
+	public void deferFocus(){
+		if (textBox != null) textBox.unfocus();
+	}
+
 	public void onSelect(boolean positive, String text){ }
 
 	@Override

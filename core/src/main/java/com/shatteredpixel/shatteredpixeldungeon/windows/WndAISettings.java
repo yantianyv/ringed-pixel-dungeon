@@ -6,8 +6,6 @@ import com.shatteredpixel.shatteredpixeldungeon.ai.AiApi;
 import com.shatteredpixel.shatteredpixeldungeon.ai.AiProvider;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
-import com.watabou.noosa.TextInput;
-import com.watabou.utils.DeviceCompat;
 import com.watabou.noosa.ui.Component;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
@@ -177,18 +175,14 @@ public class WndAISettings extends Window {
 	}
 
 	private void editBaseUrl() {
-		ShatteredPixelDungeon.scene().addToFront(new WndTextInput(
-				Messages.get(this, "ai_base_url_title"),
-				Messages.get(this, "ai_base_url_body"),
+		WndTextInput dialog = new WndTextInput(
+				Messages.get(this, "ai_base_url"),
+				null,
 				SPDSettings.aiBaseUrl(),
 				300,
 				false,
 				Messages.get(this, "ai_confirm"),
 				Messages.get(this, "ai_cancel")) {
-			{
-				fieldHint(this, textBox, Messages.get(WndAISettings.this, "ai_base_url_placeholder"));
-			}
-
 			@Override
 			public void onSelect(boolean positive, String text) {
 				if (!positive) return;
@@ -196,69 +190,35 @@ public class WndAISettings extends Window {
 				refreshLabels();
 				arrange();
 			}
-		});
+		};
+		dialog.deferFocus();
+		ShatteredPixelDungeon.scene().addToFront(dialog);
 	}
 
 	private void editApiKey() {
-		String saved = SPDSettings.aiApiKey();
-		String body = saved.isEmpty()
-				? Messages.get(this, "ai_key_body")
-				: Messages.get(this, "ai_key_body_saved", maskKey(saved));
-
-		//已保存的密钥不回填到输入框：输入框空着给提示，填了新值保存才替换
+		//已保存的密钥不回填：输入框空着，灰字里就是它的掩码；留空保存即保持原样
 		WndTextInput dialog = new WndTextInput(
-				Messages.get(this, "ai_key_title"),
-				body,
+				Messages.get(this, "ai_key"),
+				null,
 				"",
 				512,
 				false,
 				Messages.get(this, "ai_confirm"),
 				Messages.get(this, "ai_cancel")) {
-			{
-				fieldHint(this, textBox, Messages.get(WndAISettings.this, "ai_key_placeholder"));
-			}
-
 			@Override
 			public void onSelect(boolean positive, String text) {
 				if (!positive) return;
 				String typed = text.trim();
-				if (typed.isEmpty()) return;   //留空即保持原样
+				if (typed.isEmpty()) return;
 				SPDSettings.aiApiKey(typed);
 				refreshLabels();
 				arrange();
 			}
 		};
-		dialog.placeholder(Messages.get(this, "ai_key_placeholder"));
+		String saved = SPDSettings.aiApiKey();
+		dialog.placeholder(saved.isEmpty() ? "" : maskKey(saved));
+		dialog.deferFocus();
 		ShatteredPixelDungeon.scene().addToFront(dialog);
-	}
-
-	/**
-	 * 输入框内的灰色提示。libGDX 只在输入框未聚焦时画自带提示文字，
-	 * 而这里的输入框一打开就聚焦，所以自己贴一块，内容非空时隐藏。
-	 */
-	private static void fieldHint(Window dialog, TextInput box, String text) {
-		FieldHint hint = new FieldHint(text, 6, box);
-		hint.hardlight(0x999999);
-		dialog.add(hint);
-		hint.setPos(box.left() + 3, box.top() + Math.max(0, (box.height() - hint.height()) / 2f));
-	}
-
-	private static class FieldHint extends RenderedTextBlock {
-
-		private final TextInput box;
-
-		FieldHint(String text, int size, TextInput box) {
-			//与 PixelScene.renderTextBlock 一致：字号按设备像素放大、再用 zoom 缩回去
-			super(text, size * Math.round(PixelScene.defaultZoom * DeviceCompat.getRealPixelScaleX()));
-			this.box = box;
-			zoom(1 / (float) Math.round(PixelScene.defaultZoom * DeviceCompat.getRealPixelScaleX()));
-		}
-
-		@Override
-		public void update() {
-			super.update();
-			visible = box.getText() == null || box.getText().isEmpty();
-		}
 	}
 
 	/** 只露头尾，中间按长度打星号。 */
