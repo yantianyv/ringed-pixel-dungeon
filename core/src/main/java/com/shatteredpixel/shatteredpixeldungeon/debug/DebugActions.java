@@ -1,6 +1,7 @@
 package com.shatteredpixel.shatteredpixeldungeon.debug;
 
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
@@ -126,6 +127,27 @@ public final class DebugActions {
 			InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;
 			ShatteredPixelDungeon.switchScene(InterlevelScene.class);
 			return "loading slot " + slot;
+		});
+
+		debug("newgame", command -> {
+			//开一局干净的新游戏并写进指定槽位，测试存档不该依赖手工打出来的那份
+			int slot = command.intArg(0, 8);
+			HeroClass cls;
+			try {
+				cls = HeroClass.valueOf(command.arg(1, "hacker").toUpperCase(Locale.ROOT));
+			} catch (IllegalArgumentException e) {
+				return "unknown class: " + command.arg(1, "");
+			}
+			GamesInProgress.selectedClass = cls;
+			GamesInProgress.randomizedClass = false;
+			GamesInProgress.curSlot = slot;
+			Dungeon.hero = null;
+			Dungeon.daily = Dungeon.dailyReplay = false;
+			Dungeon.initSeed();
+			ActionIndicator.clearAction();
+			InterlevelScene.mode = InterlevelScene.Mode.DESCEND;
+			com.watabou.noosa.Game.switchScene(InterlevelScene.class);
+			return "new " + cls + " -> slot " + slot;
 		});
 
 		debug("scene", command -> {

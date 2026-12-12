@@ -39,6 +39,8 @@ sleep 11
 
 # 1) 读档
 r=$(cmd "loadslot $SLOT")
+#测试档可能是一级角色：刷出来的怪一击就能打死，英雄一死 saveAll 直接跳过，存档文件留成 1 字节
+cmd "hp 50000" >/dev/null
 case "$r" in loading*) ok "读档 slot $SLOT";; *) ng "读档失败：$r"; exit 1;; esac
 sleep 9
 s=$(cmd state)
@@ -144,8 +146,12 @@ q=$(cmd qs)
 case "$q" in *"targetingSlot=-1"*) ok "快捷栏瞄准状态干净 ($q)";; *) ng "快捷栏残留状态：$q";; esac
 
 # 6) 存盘后检查存档完整性
-cmd "save" >/dev/null; sleep 2
-"$ADB" "${D[@]}" shell am force-stop "$PKG" >/dev/null
+# 不在写盘前后 force-stop：那一下正好能把 game.dat 截成 1 字节
+sv=$(cmd "save"); sleep 3
+case "$sv" in
+  *saved*) : ;;
+  *) ng "存档命令没有返回成功：$sv" ;;
+esac
 if bash "$(dirname "$0")/adb_saves.sh" verify >/dev/null 2>&1; then
   ok "存档 gzip 完整性通过"
 else
