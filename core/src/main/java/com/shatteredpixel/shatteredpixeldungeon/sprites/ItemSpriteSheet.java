@@ -1057,6 +1057,31 @@ public class ItemSpriteSheet {
 		public static final int RING_HEAL = 1012;
 		public static final int OLD_RING = 1013;
 
+		static {
+			//角标美术在 8x8 格里靠左上，整格取帧会把右侧与下方的透明边距算进去，
+			//而 ItemSlot 是按帧宽度右对齐的 —— 帧比美术宽几像素，图标就整体偏左几像素
+			assignRingedIconRect( RING_ACCURACY,  0, 0, 7, 7 );
+			assignRingedIconRect( RING_TAKEOUT,   0, 0, 7, 4 );
+			assignRingedIconRect( RING_NAHIDA,    0, 0, 7, 6 );
+			assignRingedIconRect( RING_ENERGY,    0, 0, 7, 5 );
+			assignRingedIconRect( RING_DISCOUNT,  0, 0, 7, 7 );
+			assignRingedIconRect( RING_FORCE,     0, 0, 5, 6 );
+			assignRingedIconRect( RING_FUROR,     0, 0, 7, 6 );
+			assignRingedIconRect( RING_HASTE,     0, 0, 7, 7 );
+			assignRingedIconRect( RING_MIGHT,     0, 0, 7, 7 );
+			assignRingedIconRect( RING_SHARPSHOOT,0, 0, 7, 7 );
+			assignRingedIconRect( RING_TENACITY,  0, 1, 5, 6 );
+			assignRingedIconRect( RING_WEALTH,    0, 0, 7, 6 );
+			assignRingedIconRect( RING_HEAL,      0, 0, 6, 7 );
+			assignRingedIconRect( OLD_RING,       0, 0, 7, 7 );
+		}
+
+		private static void assignRingedIconRect( int icon, int offsetX, int offsetY, int width, int height ) {
+			int slot = icon - 1000;
+			int x = slot * SIZE + offsetX;
+			ringedFilm.add( slot, x, offsetY, x + width, offsetY + height );
+		}
+
 	}
 
 }

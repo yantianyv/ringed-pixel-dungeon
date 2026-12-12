@@ -489,9 +489,9 @@ public final class DebugActions {
 
 	private static void registerItems() {
 		hero("bag", (hero, command) -> {
-			//背包内每件物品的贴图索引与角标索引，用于核对图集帧是否对得上
+			//每件物品的贴图索引与角标索引，用于核对图集帧是否对得上
 			StringBuilder sb = new StringBuilder();
-			for (Item item : hero.belongings.backpack.items) {
+			for (Item item : hero.belongings) {
 				if (sb.length() > 0) sb.append('\n');
 				sb.append(item.getClass().getSimpleName())
 						.append(" image=").append(item.image)
@@ -508,6 +508,18 @@ public final class DebugActions {
 			if (quantity > 1) item.quantity(quantity);
 			if (!item.collect(hero.belongings.backpack)) return "collect failed";
 			return "gave " + item.name() + " x" + item.quantity();
+		});
+
+		hero("idall", (hero, command) -> {
+			//鉴定背包里的一切，方便看图标角标
+			int n = 0;
+			for (Item item : hero.belongings) {
+				if (!item.isIdentified()) {
+					item.identify();
+					n++;
+				}
+			}
+			return "identified " + n;
 		});
 
 		hero("use", (hero, command) -> {
