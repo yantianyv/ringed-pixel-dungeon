@@ -91,9 +91,9 @@ public class Golem extends Mob {
 
     public Item createLoot() {
         Dungeon.LimitedDrops.GOLEM_EQUIP.count++;
-        //uses probability tables for demon halls
+        //护甲走恶魔大厅的概率表
         if (loot == Generator.Category.RING) {
-            return Generator.randomArmor(5);
+            return Generator.randomUsingDefaults(Generator.Category.RING);
         } else {
             return Generator.randomArmor(5);
         }
@@ -130,6 +130,9 @@ public class Golem extends Mob {
         if (teleporting) {
             ((GolemSprite) sprite).teleParticles(false);
             if (Actor.findChar(target) == null && Dungeon.level.openSpace[target]) {
+                //插在身上的飞镖落在离开的格子上
+                PinCushion pin = buff(PinCushion.class);
+                if (pin != null) pin.detach();
                 ScrollOfTeleportation.appear(this, target);
                 selfTeleCooldown = 30;
             } else {

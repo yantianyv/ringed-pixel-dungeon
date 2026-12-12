@@ -27,6 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ElementBuff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Barkskin;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ElementBuff.Element;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
@@ -77,6 +78,9 @@ public class HighGrass {
 
         } else {
             if (ch instanceof Hero && ((Hero) ch).heroClass == HeroClass.HUNTRESS) {
+                if (((Hero) ch).hasTalent(Talent.BARKSKIN)) {
+                    Barkskin.conditionallyAppend(ch, (((Hero) ch).lvl * ((Hero) ch).pointsInTalent(Talent.BARKSKIN)) / 3, 1);
+                }
                 Level.set(pos, Terrain.FURROWED_GRASS);
                 freezeTrample = true;
             } else {

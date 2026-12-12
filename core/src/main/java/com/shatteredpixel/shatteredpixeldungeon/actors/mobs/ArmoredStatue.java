@@ -115,8 +115,11 @@ public class ArmoredStatue extends Statue {
 
     @Override
     public void die(Object cause) {
-        armor.identify(false);
-        Dungeon.level.drop(armor, pos).sprite.drop();
+        //被腐化时复制体已经带走了这套护甲，原体不再掉
+        if (buff(Corrupting.CorruptingTracker.class) == null) {
+            armor.identify(false);
+            Dungeon.level.drop(armor, pos).sprite.drop();
+        }
         super.die(cause);
     }
 

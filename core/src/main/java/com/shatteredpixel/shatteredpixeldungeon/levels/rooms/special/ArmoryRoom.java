@@ -90,7 +90,7 @@ public class ArmoryRoom extends SpecialRoom {
             case 0:
                 return new Bomb().random();
             case 1:
-                return Generator.randomArmor();
+                return Generator.randomWeapon();
             case 2:
                 return Generator.randomArmor();
             case 3:

@@ -144,7 +144,7 @@ public abstract class Plant implements Bundlable {
 		
 		{
 			stackable = true;
-			defaultAction = AC_PLANT; // 与原生一致：默认动作是种植，食用需手动选择
+			defaultAction = AC_PLANT; //默认点击是种植，食用要手动选
 		}
 		
 		protected Class<? extends Plant> plantClass;

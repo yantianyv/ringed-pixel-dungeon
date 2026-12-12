@@ -552,6 +552,7 @@ public abstract class Elemental extends Mob {
             for (Char ch : affected) {
                 ch.damage(Math.round(damage * 0.4f), new Shocking());
                 if (ch == Dungeon.hero && !ch.isAlive()) {
+                    Badges.validateDeathFromEnemyMagic();
                     Dungeon.fail(this);
                     GLog.n(Messages.capitalize(Messages.get(Char.class, "kill", name())));
                 }
