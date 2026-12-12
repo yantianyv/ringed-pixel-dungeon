@@ -928,4 +928,24 @@ FURROWED_GRASS 上就叠」的 `Hero.act` 钩子（改为踩草时给、数值 l
 对测试的实际影响：`regress.sh` 的「护盾破裂触发被激怒」不能走 `takehit`（免伤戒指叠满后
 任何伤害 `ceil` 都是 1，护盾永远破不了），改用 `shieldhit` 直接调 `ShieldBuff.processDamage`。
 
+## 2026-12-12 测试档改成可自建（4d34538e7）
 
+模拟器上的存档都是测试数据，随时可删可重建，重建方式：
+
+```
+tools/adb_debug.sh "newgame 8 hacker"    # 指定槽位 + 职业，走正式开局流程（定种子 → DESCEND）
+tools/adb_debug.sh save                   # 落盘到该槽位
+```
+
+**slot 8 = 干净测试档**（1 级骇客，`defenderMul=1.0`，无高等级戒指）。
+回归就用它，跑完 `adb_saves.sh restore` 回滚。
+
+**两个踩过的坑**（都已写进 `regress.sh`）：
+
+| 现象 | 原因 |
+|---|---|
+| 收尾的「存档完整性」报损坏，`files/gameN/game.dat` 只有 1 字节 | 英雄被打死时 `Dungeon.saveAll()` 直接跳过；1 级角色在 20 层被刷出来的矮人一击致命。→ 读档后先 `hp 50000` |
+| 同上 | `am force-stop` 落在写盘瞬间也能截断文件 → 写盘流程里不再 force-stop，改为检查 `save` 的返回值 |
+
+**教训**：测试失败先确认测试档的可玩性（等级、戒指等级、血量），别急着改产品代码；
+这一轮连续两次「存档损坏」都是低等级测试档被打死导致的，与存档系统无关。
