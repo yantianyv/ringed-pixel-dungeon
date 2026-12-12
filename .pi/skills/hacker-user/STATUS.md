@@ -855,3 +855,35 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 - 提示字体在 `TextInput` 构造时按空文本选定（ASCII），**提示串别放中文**，否则变问号。
 - MuMu 声明了硬件键盘（`mu-virtual-keys`），`hasHardKeyboard()` 为真 → 模拟器上软键盘
   永远不弹出，键盘可见性只能真机验；`adb input text` 不依赖 IME，仍可验输入链路。
+
+## 2026-12-12 第七批区域复核：67 文件全清单收尾（32d3760c1）
+
+把「上游 v4.0.3 有、我方无」的 67 个文件按包分 8 批交给子代理判读，**结论必须自己复核**——
+子代理给的多是「待验证」，真正能落地的是贴了两边代码的那些。
+
+**补回 8 处**：
+
+| 位置 | 丢的 | 后果 |
+|---|---|---|
+| `Golem.act` | 传送前 `PinCushion.detach()` | 插在身上的飞镖跟着一起被传走 |
+| `Golem.createLoot` | 戒指分支返回护甲 | 两个分支同体，「掉戒指」实际掉护甲 |
+| `Mob.getCloser` | `!insideMap(target)` 守卫 | 越界目标进 `PathFinder.find` 建非法距离表 |
+| `ArmoredStatue.die` | 腐化标记判断 | 复制体已带走护甲，原体再掉一份 |
+| `Slime.createLoot` | `w.level(0)` | 史莱姆掉落的武器带随机等级 |
+| `ArmoryRoom` | 1 号奖品 `randomWeapon()` | 与 2 号同是护甲 |
+| `Elemental` | `Badges.validateDeathFromEnemyMagic()` | 电击波及打死英雄不记徽章 |
+| `QuickSlotButton.target` | `!Char.hasProp(target, Property.OBJECT)` | 不可攻击对象被锁成目标并挂血条 |
+
+**Barkskin 是「吃掉上游改动、留下旧语义」的典型**：上游 v4.0.0 删掉了「站在
+FURROWED_GRASS 上就叠」的 `Hero.act` 钩子（改为踩草时给、数值 lvl/3），合并时我方旧钩子
+（lvl/2）留着、新的踩草钩子没进来。已按上游恢复：删 `Hero.act` 那段、
+`HighGrass.trample` 里踩草时 `conditionallyAppend(..., lvl*points/3, 1)`。
+
+**仍断着、需拍板**：`Ghoul` 的 `GhoulLifeLink`——`die()` 两个分支完全相同，
+`num_of_revive`/`beingLifeLinked` 只写不读，`GhoulLifeLink` 类与消费端（`GameScene`、
+`Multiplicity`）都在，但没有挂载点。恢复会改变同伴玩法强度。
+
+**方法教训**：全库标识符清单的噪声比想象的多——`RingOfForce`→`RingOfKungfu`、
+`ITEM_ICONS`→`Icons.frameIcon`、`mobsToChampion` 改类型这类都是**改名/替代**，
+符号级 diff 一定会报，只有贴两边代码才能分辨。子代理若没贴代码，它的「待验证」
+等于没结论，必须自己 grep 一遍。
