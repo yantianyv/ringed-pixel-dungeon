@@ -887,3 +887,32 @@ FURROWED_GRASS 上就叠」的 `Hero.act` 钩子（改为踩草时给、数值 l
 `ITEM_ICONS`→`Icons.frameIcon`、`mobsToChampion` 改类型这类都是**改名/替代**，
 符号级 diff 一定会报，只有贴两边代码才能分辨。子代理若没贴代码，它的「待验证」
 等于没结论，必须自己 grep 一遍。
+
+## 2026-12-12 矮人复活机制恢复（b3e927b4d）
+
+**结论：可以恢复，且不必推翻 partner 体系**——`GhoulLifeLink` 类、消费端
+（`GameScene.afterObserve`、`Multiplicity`）、`beingLifeLinked`/`isAlive`/`isActive`/
+`onRemove` 一直都在，缺的只是 `die()` 里的挂载点。复活（死亡路径）与配对（行动路径）
+互不冲突。
+
+**历史 bug 的根因（对照提交）**：
+| 现象 | 根因 | 现在的处理 |
+|---|---|---|
+| 早期崩溃 | `GhoulLifeLink.act()` 用 `ghoul.pos` 直接索引 `fieldOfView`/`pit`，坐标来自别的层 | 先 `insideMap`，另存 `depth` 比对 |
+| 无限复活（f0a5b7cfe） | Boss 召唤的 DKGhoul 也走濒死 | `BOSS_MINION` 不进濒死 |
+| 崩溃（7416bf065） | `detach()` → `die()` → 再挂链的递归 | `cause == GhoulLifeLink.class` 真死 |
+| 坠崖不死（ff6174b4f） | 用位置判据而非 cause | `cause == Chasm.class` 真死 |
+| 与隐身逃跑打架 | 濒死时仍跑 `beFound()`/逃跑状态机 | 濒死不跑，复活清 `ESCAPING` |
+| 链式增殖 | 被召唤的伙伴也能配对 | 伙伴 `canCreatePartner = false` |
+
+**平衡限制**：`num_of_revive`（3 次，此前只写不读）、倒下时间 5/10/15 回合递增、
+复活回 10% 血量。
+
+**新增调试命令**：`ghouls` / `rings` / `shieldhit`。
+`shieldhit` 直接调 `ShieldBuff.processDamage`——原来用 `takehit` 验「护盾破触发被激怒」
+在**免伤戒指叠满的存档上永远失败**：`RingOfDefender` 100 级 → `damageMultiplier≈0.0015`
+→ 任何伤害 `ceil` 后都是 1，连护盾都破不了。这不是产品 bug，是测试手段问题
+（`rings` 命令可直接读出这个倍率）。
+
+**遗留观察**：多槽戒指可叠加同一类型的 `RingBuff`，`pow(0.85, 总层数 × 效率)` 会迅速趋零
+（100 级守护者之戒 → 1.5‰ 伤害），属于平衡口径而非代码缺陷，待拍板是否给同类型叠加设上限。
