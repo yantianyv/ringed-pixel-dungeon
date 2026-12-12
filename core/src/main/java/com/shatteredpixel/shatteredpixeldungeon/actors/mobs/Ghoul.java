@@ -279,7 +279,7 @@ public class Ghoul extends Mob {
 
     @Override
     public void die(Object cause) {
-        //濒死：被同类活矮人拉起，不算真死。坠崖、深坑、Boss 召唤物、次数用尽一律走真死
+        //濒死：被同类活矮人拉起，不算真死。坠崖、深坑、Boss 召唤物一律走真死
         if (canBeLifeLinked(cause)) {
             Ghoul nearby = GhoulLifeLink.searchForHost(this);
             if (nearby != null) {

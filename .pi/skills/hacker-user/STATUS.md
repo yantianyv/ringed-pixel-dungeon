@@ -879,9 +879,8 @@ FURROWED_GRASS 上就叠」的 `Hero.act` 钩子（改为踩草时给、数值 l
 （lvl/2）留着、新的踩草钩子没进来。已按上游恢复：删 `Hero.act` 那段、
 `HighGrass.trample` 里踩草时 `conditionallyAppend(..., lvl*points/3, 1)`。
 
-**仍断着、需拍板**：`Ghoul` 的 `GhoulLifeLink`——`die()` 两个分支完全相同，
-`num_of_revive`/`beingLifeLinked` 只写不读，`GhoulLifeLink` 类与消费端（`GameScene`、
-`Multiplicity`）都在，但没有挂载点。恢复会改变同伴玩法强度。
+**当时的状态**：`Ghoul` 的 `GhoulLifeLink` 没有挂载点（`die()` 两个分支完全相同），
+`beingLifeLinked` 只写不读。已在同日「矮人复活机制恢复」一节接回，见下文。
 
 **方法教训**：全库标识符清单的噪声比想象的多——`RingOfForce`→`RingOfKungfu`、
 `ITEM_ICONS`→`Icons.frameIcon`、`mobsToChampion` 改类型这类都是**改名/替代**，
@@ -913,6 +912,9 @@ FURROWED_GRASS 上就叠」的 `Hero.act` 钩子（改为踩草时给、数值 l
   比上游多一层保命；Boss 层 `locked` 时仍不逃。
 - 当年「无限复活」的实际含义是**一倒下就立刻站起**：现在倒计时 `Math.max(5, turns)`，
   第二、三次分别是 10、15 回合。
+- **待拍板**：`BOSS_MINION`（矮人王召唤的 DKGhoul）目前不进濒死——这是历史 bug
+  （f0a5b7cfe，Boss 战无限增援）的处理方式，但也让 Boss 战里比上游弱（补偿是 75 血）。
+  要不要改回上游「一律可复活」，或改成「场上活矮人少于 N 只时才可复活」，见待办清单。
 
 **新增调试命令**：`ghouls` / `rings` / `shieldhit`。
 `shieldhit` 直接调 `ShieldBuff.processDamage`——原来用 `takehit` 验「护盾破触发被激怒」
