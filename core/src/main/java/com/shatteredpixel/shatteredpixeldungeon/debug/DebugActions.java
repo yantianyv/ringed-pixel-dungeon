@@ -357,11 +357,15 @@ public final class DebugActions {
 						.append(" hp=").append(g.HP).append("/").append(g.HT)
 						.append(" state=").append(g.state)
 						.append(" downed=").append(g.downedTimes())
+						.append(" esc=").append(escapesLeft(g))
 						.append(" partner=").append(g.partnerId())
 						.append(" canPair=").append(g.canPair());
 				for (Ghoul.GhoulLifeLink link : g.buffs(Ghoul.GhoulLifeLink.class)) {
 					sb.append(" link[pos=").append(link.targetPos())
-							.append(",left=").append(link.turnsLeft()).append("]");
+							.append(",left=").append(link.turnsLeft())
+							.append(",downed=").append(link.downedTimes())
+							.append(",esc=").append(link.escapesLeft())
+							.append(",st=").append(link.stateName()).append("]");
 				}
 				sb.append('|');
 			}
@@ -714,6 +718,23 @@ public final class DebugActions {
 		Field field = target.getClass().getDeclaredField(name);
 		field.setAccessible(true);
 		field.set(target, value);
+	}
+
+	/** 残血逃跑还剩几次（字段在 Mob 里，调试侧只读）。 */
+	private static int escapesLeft(Mob mob) {
+		Class<?> type = mob.getClass();
+		while (type != null) {
+			try {
+				Field field = type.getDeclaredField("num_of_escape");
+				field.setAccessible(true);
+				return (int) field.get(mob);
+			} catch (NoSuchFieldException ignored) {
+				type = type.getSuperclass();
+			} catch (Exception e) {
+				return -1;
+			}
+		}
+		return -1;
 	}
 
 	private static Object getField(Object target, String name) throws Exception {

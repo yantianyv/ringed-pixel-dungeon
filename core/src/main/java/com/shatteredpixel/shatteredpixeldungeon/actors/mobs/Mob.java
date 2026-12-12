@@ -302,7 +302,7 @@ public abstract class Mob extends Char {
 
     protected void ringpd_extra(boolean enemyInFOV) {
         // 残血逃跑
-        if ((HT - HP) > (2 * HP) && state != ESCAPING && num_of_escape > 0 && !Dungeon.level.locked) {
+        if ((HT - HP) > (2 * HP) && state != ESCAPING && num_of_escape > 0 && !Dungeon.level.locked && canEscape()) {
             state = ESCAPING;
             num_of_escape -= 1;
         }
@@ -340,6 +340,11 @@ public abstract class Mob extends Char {
 
     /** 脱战后能不能自愈。个别怪物会关掉，避免和其它机制叠成打不死的组合。 */
     protected boolean canRegenerateOutOfFOV() {
+        return true;
+    }
+
+    /** 残血时能不能转进逃跑状态。 */
+    protected boolean canEscape() {
         return true;
     }
 

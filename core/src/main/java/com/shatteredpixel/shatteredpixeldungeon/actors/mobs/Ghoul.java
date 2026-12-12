@@ -65,7 +65,7 @@ public class Ghoul extends Mob {
         loot = Gold.class;
         lootChance = 0.3f; // 自然生成的矮人提供1.5倍战利品几率（原本是0.2，现在是0.3）
 
-        num_of_escape = 0; // 禁用逃跑机制
+        num_of_escape = 1;
 
         properties.add(Property.UNDEAD);
     }
@@ -322,11 +322,11 @@ public class Ghoul extends Mob {
     }
 
     /**
-     * 被拉起过的矮人不再吃「脱战自愈」。上游没有这项自愈，与本作的复活叠在一起会让
-     * 一对矮人互相拉起、又各自回满血，谁也杀不掉。
+     * 被拉起过的矮人不再转进逃跑状态：残血 → 隐身遁走 → 回血 → 再被拉起，这一串叠起来
+     * 会让尸群彻底无解。自愈本身保留。
      */
     @Override
-    protected boolean canRegenerateOutOfFOV() {
+    protected boolean canEscape() {
         return timesDowned == 0;
     }
     
@@ -506,12 +506,24 @@ public class Ghoul extends Mob {
             }
         }
 
+        public int downedTimes() { return ghoul == null ? -1 : ghoul.timesDowned; }
+        public int escapesLeft() {
+            try {
+                java.lang.reflect.Field f = Mob.class.getDeclaredField("num_of_escape");
+                f.setAccessible(true);
+                return (int) f.get(ghoul);
+            } catch (Exception e) {
+                return -1;
+            }
+        }
+        public String stateName() { return ghoul == null ? "null" : ghoul.state.toString(); }
         public int turnsLeft() { return turnsToRevive; }
         public int targetPos() { return ghoul == null ? -1 : ghoul.pos; }
 
         public void set(int turns, Ghoul ghoul) {
             this.ghoul = ghoul;
-            turnsToRevive = turns;
+            //一圈里死了又立即被拉起来，等于打不死
+            turnsToRevive = Math.max(5, turns);
             depth = Dungeon.depth;
         }
 
@@ -577,7 +589,9 @@ public class Ghoul extends Mob {
                 //don't count hero ally ghouls or duel frozen ghouls
                 if (ch != dieing && ch instanceof Ghoul
                         && ch.alignment == dieing.alignment
-                        && ch.buff(Challenge.SpectatorFreeze.class) == null) {
+                        && ch.buff(Challenge.SpectatorFreeze.class) == null
+                        && (ch.buff(GhoulLifeLink.class) == null
+                        || ch.buff(GhoulLifeLink.class).ghoul == dieing)) {
                     if (ch.fieldOfView == null) {
                         ch.fieldOfView = new boolean[Dungeon.level.length()];
                         Dungeon.level.updateFieldOfView(ch, ch.fieldOfView);
