@@ -308,7 +308,7 @@ public abstract class Mob extends Char {
         }
 
         // 自然回复
-        if (!enemyInFOV) {
+        if (!enemyInFOV && canRegenerateOutOfFOV()) {
             if (!Dungeon.level.locked && HP < HT) {
                 heal((HT - HP) / 50, this);
                 if (Random.Int(50) < (HT - HP) % 50) {
@@ -336,6 +336,11 @@ public abstract class Mob extends Char {
             }
         }
 
+    }
+
+    /** 脱战后能不能自愈。个别怪物会关掉，避免和其它机制叠成打不死的组合。 */
+    protected boolean canRegenerateOutOfFOV() {
+        return true;
     }
 
     protected boolean invisibility(float time) {

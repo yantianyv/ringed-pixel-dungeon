@@ -66,7 +66,6 @@ public class Ghoul extends Mob {
         lootChance = 0.3f; // 自然生成的矮人提供1.5倍战利品几率（原本是0.2，现在是0.3）
 
         num_of_escape = 0; // 禁用逃跑机制
-        num_of_revive = 3; // 复活次数，与逃跑机制分离
 
         properties.add(Property.UNDEAD);
     }
@@ -106,11 +105,9 @@ public class Ghoul extends Mob {
     protected int turnsWithoutPartner = 0; // 失去partner后的等待回合数
     protected boolean canCreatePartner = true; // 是否可以创建partner，被召唤的矮人应该设为false
     protected boolean isSummoned = false; // 是否是被召唤的（通过partner机制创建的）
-    protected int num_of_revive = 3; // 复活次数，与逃跑机制分离
 
     private static final String PARTNER_ID = "partner_id";
     private static final String TIMES_DOWNED = "times_downed";
-    private static final String NUM_OF_REVIVE = "num_of_revive";
     private static final String TURNS_WITHOUT_PARTNER = "turns_without_partner";
     private static final String CAN_CREATE_PARTNER = "can_create_partner";
     private static final String IS_SUMMONED = "is_summoned";
@@ -121,7 +118,6 @@ public class Ghoul extends Mob {
         super.storeInBundle(bundle);
         bundle.put(PARTNER_ID, partnerID);
         bundle.put(TIMES_DOWNED, timesDowned);
-        bundle.put(NUM_OF_REVIVE, num_of_revive);
         bundle.put(TURNS_WITHOUT_PARTNER, turnsWithoutPartner);
         bundle.put(CAN_CREATE_PARTNER, canCreatePartner);
         bundle.put(IS_SUMMONED, isSummoned);
@@ -132,12 +128,6 @@ public class Ghoul extends Mob {
         super.restoreFromBundle(bundle);
         partnerID = bundle.getInt(PARTNER_ID);
         timesDowned = bundle.getInt(TIMES_DOWNED);
-        if (bundle.contains(NUM_OF_REVIVE)) {
-            num_of_revive = bundle.getInt(NUM_OF_REVIVE);
-        } else {
-            // 兼容v0.1.6之前的旧存档：如果不存在新变量，从num_of_escape恢复
-            num_of_revive = num_of_escape > 0 ? num_of_escape : 3;
-        }
         if (bundle.contains(TURNS_WITHOUT_PARTNER)) {
             turnsWithoutPartner = bundle.getInt(TURNS_WITHOUT_PARTNER);
         } else {
@@ -295,7 +285,6 @@ public class Ghoul extends Mob {
             if (nearby != null) {
                 beingLifeLinked = true;
                 timesDowned++;
-                num_of_revive--;
                 losePartner();
                 Actor.remove(this);
                 Dungeon.level.mobs.remove(this);
@@ -322,17 +311,25 @@ public class Ghoul extends Mob {
     }
 
     /**
-     * 能不能进入濒死状态。坠落与深坑必死；Boss 召唤物不复活（矮人王战中会变成无限增援）；
-     * 每只矮人一生只有 {@link #num_of_revive} 次机会。
+     * 能不能进入濒死状态。坠落与深坑必死；Boss 召唤物不复活（矮人王战中会变成无限增援）。
+     * 次数不限，与上游一致。
      */
     private boolean canBeLifeLinked(Object cause) {
         if (cause == Chasm.class || cause == GhoulLifeLink.class) return false;
         if (Dungeon.level == null || !Dungeon.level.insideMap(pos) || Dungeon.level.pit[pos]) return false;
         if (properties.contains(Property.BOSS_MINION)) return false;
-        return num_of_revive > 0 && sprite != null;
+        return sprite != null;
+    }
+
+    /**
+     * 被拉起过的矮人不再吃「脱战自愈」。上游没有这项自愈，与本作的复活叠在一起会让
+     * 一对矮人互相拉起、又各自回满血，谁也杀不掉。
+     */
+    @Override
+    protected boolean canRegenerateOutOfFOV() {
+        return timesDowned == 0;
     }
     
-    public int reviveLeft() { return num_of_revive; }
     public int downedTimes() { return timesDowned; }
     public int partnerId() { return partnerID; }
     public boolean canPair() { return canCreatePartner; }

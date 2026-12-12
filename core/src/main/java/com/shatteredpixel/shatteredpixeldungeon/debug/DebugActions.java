@@ -356,7 +356,6 @@ public final class DebugActions {
 						.append(" pos=").append(g.pos)
 						.append(" hp=").append(g.HP).append("/").append(g.HT)
 						.append(" state=").append(g.state)
-						.append(" revive=").append(g.reviveLeft())
 						.append(" downed=").append(g.downedTimes())
 						.append(" partner=").append(g.partnerId())
 						.append(" canPair=").append(g.canPair());
@@ -397,6 +396,9 @@ public final class DebugActions {
 
 		hero("damage", (hero, command) -> {
 			Char mob = charById(command.intArg(0));
+			if (mob == null) {
+				return "no actor id=" + command.intArg(0);
+			}
 			mob.damage(command.intArg(1), hero);
 			return "hp=" + mob.HP + " alive=" + mob.isAlive();
 		});
