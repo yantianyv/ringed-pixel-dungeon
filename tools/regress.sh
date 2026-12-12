@@ -130,12 +130,13 @@ case "$gl" in
   *)               ng "复活链没挂上：$gl";;
 esac
 
+cmd "spawn ghoul" >/dev/null; sleep 1
 bk=$(cmd "spawn dkghoul"); sleep 1
 bid=$(printf '%s' "$bk" | grep -o 'id=[0-9]*' | cut -d= -f2)
-bdmg=$(cmd "damage $bid 999"); sleep 1
+bdmg=$(cmd "damage $bid 999"); sleep 2
 case "$bdmg" in
-  *"alive=false"*) ok "Boss 召唤的矮人不复活";;
-  *)               ng "Boss 召唤物还在复活：$bdmg";;
+  *"alive=true"*) ok "Boss 召唤的矮人也走濒死";;
+  *)              ng "Boss 召唤物不再被拉起：$bdmg";;
 esac
 
 # 5) 快捷栏静态状态（reset 后 targetingSlot 必须是 -1）

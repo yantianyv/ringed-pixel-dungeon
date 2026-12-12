@@ -279,7 +279,7 @@ public class Ghoul extends Mob {
 
     @Override
     public void die(Object cause) {
-        //濒死：被同类活矮人拉起，不算真死。坠崖、深坑、Boss 召唤物一律走真死
+        //濒死：被同类活矮人拉起，不算真死。坠崖与深坑一律走真死
         if (canBeLifeLinked(cause)) {
             Ghoul nearby = GhoulLifeLink.searchForHost(this);
             if (nearby != null) {
@@ -311,13 +311,11 @@ public class Ghoul extends Mob {
     }
 
     /**
-     * 能不能进入濒死状态。坠落与深坑必死；Boss 召唤物不复活（矮人王战中会变成无限增援）。
-     * 次数不限，与上游一致。
+     * 能不能进入濒死状态。坠落与深坑必死；其余一律可被拉起，次数不限，与上游一致。
      */
     private boolean canBeLifeLinked(Object cause) {
         if (cause == Chasm.class || cause == GhoulLifeLink.class) return false;
         if (Dungeon.level == null || !Dungeon.level.insideMap(pos) || Dungeon.level.pit[pos]) return false;
-        if (properties.contains(Property.BOSS_MINION)) return false;
         return sprite != null;
     }
 
