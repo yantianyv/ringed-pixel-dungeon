@@ -839,3 +839,19 @@ debug/  DebugActions(51 条) / DebugState(快照) / DebugServer(HTTP 适配器)
 所以自带占位文字永远不会显示 → 自己贴文本块 + `update()` 轮询清空状态。
 另外 **直接 `new RenderedTextBlock` 必须自己设 `zoom`**，否则 `word.scale` 为 0、整块不可见
 （`PixelScene.renderTextBlock` 里做的就是 `size*round(defaultZoom*scale)` + `zoom(1/...)`）。
+
+## 2026-12-12 密钥弹窗只留标题与输入框（33dc5a450）
+
+掩码本身就是输入框内的灰色提示，聚焦即消失；正文说明全删。为此改了三处引擎行为，
+以后写任何 `WndTextInput` 都适用：
+
+- libGDX 只在**未聚焦**时画 `messageText`（`TextField.java:344`）→ 要看见提示就必须
+  打开时不抓焦点：`WndTextInput.deferFocus()`（内部 `TextInput.unfocus()`）。
+- 点输入框本身会把键盘收掉（`PointerEvent` 每次按下先置 `clearKeyboardThisPress = true`，
+  派发完再收键盘）→ `TextInput` 内挂 `PointerArea`（`NEVER_BLOCK`，**必须置 visible=true**
+  否则 `isActive()` 为假不触发），按下时把它置回 false 并主动 `focus()`。
+- 提示色由 `textfield.json` 的 `TextFieldStyle.messageFontColor` 决定（缺省 0.7 灰，偏深），
+  现为 0.8 灰（`Color.hint`）。
+- 提示字体在 `TextInput` 构造时按空文本选定（ASCII），**提示串别放中文**，否则变问号。
+- MuMu 声明了硬件键盘（`mu-virtual-keys`），`hasHardKeyboard()` 为真 → 模拟器上软键盘
+  永远不弹出，键盘可见性只能真机验；`adb input text` 不依赖 IME，仍可验输入链路。
