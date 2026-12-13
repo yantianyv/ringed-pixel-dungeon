@@ -976,3 +976,20 @@ tools/adb_debug.sh save                   # 落盘到该槽位
 
 **顺带确认**：`item_icons.png` 的 0~11 格（上游的戒指图标位）在我方已无消费者——
 戒指图标走 1000+，这些像素是死区，不必清理（图集要与上游保持一致）。
+
+## 2026-12-13 并入 main（ff）+ 版本升 0.1.8
+
+- `decouple/upstream-hygiene` 以 fast-forward 并入 `main`（`086baa5d4` → `3223e3f82`），
+  main 当时没有独有提交，943 个提交原样快进；分支保留未删。
+- **发布前验证**：用一次性自签密钥跑通 `android:assembleRelease`（R8 `fullMode=false` +
+  `shrinkResources`，AGP 9.3.3），31.4 MB APK，`mapping.txt` 里 `api/Api`、`ai/AiApi`、
+  `debug/DebugServer`、`PortableTerminal`、`BigFatFish`、`SpecialRing` 都在。
+  验完即删临时 `android/key/key.jks` 与 release APK。
+- **版本号**：v0.1.7 早已按 `0.1.7_spd3.2.0` / code 860 发布，本分支内容全是新的，
+  故升到 `0.1.8_spd4.0.3` / code 933。
+- **更新日志**：`UpdateLogs.md` 写入 v0.1.8 段（用户专精、上游 v4.0.0–4.0.3 同步、
+  镜像继承灵巧戒指、刘海安全区、更新与新闻下线）。角标错位与 i18n 吞行都是本分支
+  引入、从未随版本发布，按口径不写进「bug修复」。
+- 待办（发布闸门）：release keystore 密码走 `build.bat`；明文 HTTP 的 Base URL 是否放行；
+  刘海/竖屏/软键盘仍需真机验收（MuMu 当前已关闭）。
+
