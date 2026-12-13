@@ -42,8 +42,9 @@ public class RingOfBloodmagic extends Ring {
 		int bonus = getBuffedBonus(target, Bloodmagic.class);
 		if (bonus == 0) return interval(target);
 		boolean converts = bonus > 0;
-		if (target.HP * 3 > target.HT
-				&& (!converts || TrueShield.amount(target) < shieldCap(target))) {
+		//诅咒只抽血不凝盾，停手线也抬到三分之二，不至于把戴着它的人直接压进危险线
+		boolean above = converts ? target.HP * 3 > target.HT : target.HP * 3 > target.HT * 2;
+		if (above && (!converts || TrueShield.amount(target) < shieldCap(target))) {
 			//直接扣血而不走 damage()：走伤害管线会被刚凝出的护盾吸掉，生命永远降不下来
 			target.HP -= 1;
 			if (converts) Buff.affect(target, TrueShield.class).incShield(1);
