@@ -96,15 +96,30 @@ public enum AiProvider {
 
 	/** 一次完整对话：系统提示一条、玩家输入一条。 */
 	public String chatBody(String model, String system, String user, int maxTokens) {
+		return chatBody(model, system, user, maxTokens, null);
+	}
+
+	/** reasoningEffort：DeepSeek 的思考强度（low/high/max），null 表示不指定。 */
+	public String chatBody(String model, String system, String user, int maxTokens, String reasoningEffort) {
 		String modelJson = quote(model);
 		String systemJson = quote(system);
 		String userJson = quote(user);
 		if (dialect == Dialect.OPENAI) {
-			return "{\"model\":" + modelJson
+			String body = "{\"model\":" + modelJson
 					+ ",\"messages\":[{\"role\":\"system\",\"content\":" + systemJson + "},"
 					+ "{\"role\":\"user\",\"content\":" + userJson + "}]"
 					+ ",\"max_tokens\":" + maxTokens
 					+ ",\"stream\":false}";
+			if (this == DEEPSEEK) {
+				//DeepSeek 默认就是思考模式，显式打开并指定强度；思考链走 reasoning_content，不进 content
+				body = body.substring(0, body.length() - 1)
+						+ ",\"thinking\":{\"type\":\"enabled\"}";
+				if (reasoningEffort != null) {
+					body += ",\"reasoning_effort\":" + quote(reasoningEffort);
+				}
+				return body + "}";
+			}
+			return body;
 		}
 		//Anthropic 的 system 是顶层字段，不放在 messages 里
 		return "{\"model\":" + modelJson

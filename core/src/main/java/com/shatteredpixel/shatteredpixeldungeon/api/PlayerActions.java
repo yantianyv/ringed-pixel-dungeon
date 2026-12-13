@@ -1,10 +1,15 @@
 package com.shatteredpixel.shatteredpixeldungeon.api;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.ai.PlayerView;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 
 /**
  * 玩家级命令：只做玩家做得到的事，只读玩家看得到的信息。
@@ -84,6 +89,78 @@ public final class PlayerActions {
 			item.execute(hero, Item.AC_DROP);
 			return "drop " + name;
 		});
+
+		//下面这些与 go 共用 Hero.handle 的分发，但先校验语义：
+		//攻击不会变成拾取，拾取不会变成开箱，模型不用猜这一格会发生什么。
+		Api.register(Access.PLAYER, "attack", command -> {
+			Hero hero = requireReady();
+			int cell = cell(command.intArg(0), command.intArg(1));
+			Char ch = com.shatteredpixel.shatteredpixeldungeon.actors.Actor.findChar(cell);
+			if (!(ch instanceof Mob) || ch.alignment != Char.Alignment.ENEMY) {
+				throw new IllegalStateException("这格没有敌人");
+			}
+			if (!Dungeon.level.heroFOV[cell]) {
+				throw new IllegalStateException("看不到这格，先走近");
+			}
+			hero.handle(cell);
+			hero.next();
+			return "attack " + ch.name();
+		});
+
+		Api.register(Access.PLAYER, "pickup", command -> {
+			Hero hero = requireReady();
+			int cell = command.size() >= 2 ? cell(command.intArg(0), command.intArg(1)) : hero.pos;
+			Heap heap = Dungeon.level.heaps.get(cell);
+			if (heap == null || heap.isEmpty()) {
+				throw new IllegalStateException("这格没有可拾取的物品");
+			}
+			if (heap.type != Heap.Type.HEAP && heap.type != Heap.Type.FOR_SALE) {
+				throw new IllegalStateException("这是容器，用 open 打开");
+			}
+			hero.handle(cell);
+			hero.next();
+			return "pickup " + heap.peek().name();
+		});
+
+		Api.register(Access.PLAYER, "open", command -> {
+			Hero hero = requireReady();
+			int cell = cell(command.intArg(0), command.intArg(1));
+			Heap heap = Dungeon.level.heaps.get(cell);
+			boolean container = heap != null && !heap.isEmpty()
+					&& heap.type != Heap.Type.HEAP && heap.type != Heap.Type.FOR_SALE;
+			int terrain = Dungeon.level.map[cell];
+			boolean door = terrain == Terrain.LOCKED_DOOR || terrain == Terrain.HERO_LKD_DR
+					|| terrain == Terrain.CRYSTAL_DOOR || terrain == Terrain.LOCKED_EXIT;
+			if (!container && !door) {
+				throw new IllegalStateException("这格没有可打开的容器或门");
+			}
+			hero.handle(cell);
+			hero.next();
+			return "open";
+		});
+
+		Api.register(Access.PLAYER, "descend", command -> transition(command, false));
+		Api.register(Access.PLAYER, "ascend", command -> transition(command, true));
+	}
+
+	private static String transition(Command command, boolean up) {
+		Hero hero = requireReady();
+		int cell = command.size() >= 2 ? cell(command.intArg(0), command.intArg(1)) : hero.pos;
+		LevelTransition transition = Dungeon.level.getTransition(cell);
+		if (transition == null) {
+			throw new IllegalStateException("这格不是楼梯");
+		}
+		LevelTransition.Type type = transition.type;
+		boolean isUp = type == LevelTransition.Type.REGULAR_ENTRANCE
+				|| type == LevelTransition.Type.BRANCH_ENTRANCE
+				|| type == LevelTransition.Type.SURFACE;
+								
+		if (isUp != up) {
+			throw new IllegalStateException(up ? "这是下楼楼梯，用 descend" : "这是上楼楼梯，用 ascend");
+		}
+		hero.handle(cell);
+		hero.next();
+		return up ? "ascend" : "descend";
 	}
 
 	private static Hero requireReady() {

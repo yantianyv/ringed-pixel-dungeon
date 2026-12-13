@@ -130,15 +130,20 @@ public final class AiApi {
 		});
 	}
 
-	/** 用当前设置问一次，拿回一段纯文本。 */
+	/** 用当前设置问一次，拿回一段纯文本。思考开低强度：思考链占输出额度，max_tokens 不能太小。 */
 	public static void complete(String system, String user, TextCallback callback) {
 		AiProvider provider = AiProvider.from(SPDSettings.aiProvider());
 		complete(provider, SPDSettings.aiBaseUrl(), SPDSettings.aiApiKey(), SPDSettings.aiModel(),
-				system, user, 64, callback);
+				system, user, 2048, "low", callback);
 	}
 
 	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
 			String system, String user, int maxTokens, TextCallback callback) {
+		complete(provider, baseUrl, apiKey, model, system, user, maxTokens, null, callback);
+	}
+
+	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
+			String system, String user, int maxTokens, String reasoningEffort, TextCallback callback) {
 		if (missingConfig(provider, baseUrl, apiKey, callback)) return;
 		if (model == null || model.isEmpty()) {
 			callback.onFailure("missing model");
@@ -149,7 +154,7 @@ public final class AiApi {
 		request.setUrl(provider.chatUrl(baseUrl));
 		applyHeaders(request, provider, apiKey);
 		request.setHeader("Content-Type", "application/json");
-		request.setContent(provider.chatBody(model, system, user, maxTokens));
+		request.setContent(provider.chatBody(model, system, user, maxTokens, reasoningEffort));
 
 		send(request, new Net.HttpResponseListener() {
 
@@ -168,7 +173,9 @@ public final class AiApi {
 					return;
 				}
 				if (text == null || text.trim().isEmpty()) {
-					onRender(() -> callback.onFailure("empty reply"));
+					String reason = response.getResultAsString().contains("\"length\"")
+							? "reply truncated (finish_reason=length)" : "empty reply";
+					onRender(() -> callback.onFailure(reason));
 				} else {
 					String reply = text.trim();
 					onRender(() -> callback.onText(reply));

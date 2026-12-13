@@ -52,7 +52,8 @@ hero("mycommand", (hero, command) -> {
 
 ## 现状
 
-- PLAYER 级（`api/PlayerActions`，正式包与调试包都注册）：`state` 玩家可见视图（含已探索地图的字符画）、`go <x> <y>` 走向该格（顺带攻击/拾取/开门/上下楼）、`wait` 空过一回合、`rest` 休息到被打断、`search` 搜寻、`use <n>` 使用或装备背包第 n 件、`throw <n> <x> <y>` 投掷、`drop <n>` 丢弃。一条命令只推进一个回合段，动作完成判定靠 `Hero.ready`。
+- PLAYER 级（`api/PlayerActions`，正式包与调试包都注册）：`state` 玩家可见视图（含已探索地图的字符画）；`go <x> <y>` 纯移动；`attack <x> <y>` 攻击该格敌人；`pickup [x y]` 拾取（缺省脚下）；`open <x> <y>` 开箱子/锁门；`descend [x y]` / `ascend [x y]` 上下楼（缺省脚下楼梯）；`rest` 休息到被打断、`wait` 空过、`search` 搜寻；`use <n>` 使用或装备、`throw <n> <x> <y>` 投掷、`drop <n>` 丢弃。语义命令与 `go` 共用 `Hero.handle` 分发，但先校验目标类型，攻击不会变成拾取。一条命令只推进一个回合段，动作完成判定靠 `Hero.ready`。
+- DeepSeek 走思考模式：`thinking:{type:enabled}` + `reasoning_effort:low`，`max_tokens=2048`（思考链占输出额度，512 会被吃光导致 content 为空）。现行模型名 `deepseek-flash` / `deepseek-v4-pro`（2026-12 官方文档）。
 - DEBUG 级：56 条命令，覆盖场景/存档/跨层、角色状态、战斗与怪物、骇客终端、物品背包、地图图层与任务。
 - 外部通道：`127.0.0.1:8399`，`GET /state` 与 `POST /cmd`（每行一条命令），仅调试构建监听，未做鉴权——同机其它应用理论上可连，正式化之前需要 token。
 - 游戏内的消费者是托管模式（`ai/Autoplay`），它只下发 PLAYER 级命令。

@@ -34,7 +34,12 @@ public final class Autoplay {
 			"你在一款像素地牢 roguelike 里代替玩家操作，目标是让英雄活得久、下到更深的楼层。\n"
 					+ "每回合给你一份局面，你只回一行命令。\n"
 					+ "可用命令：\n"
-					+ "go <x> <y>          走向该格：自动绕路，到达后自动攻击该格敌人、拾取物品、上下楼梯、开门\n"
+					+ "go <x> <y>          走向该格：纯移动，自动绕路，用于探索和接近目标\n"
+					+ "attack <x> <y>      攻击该格敌人（会自动追击），连续攻击同一敌人是正常打法\n"
+					+ "pickup [x y]        拾取物品：不带坐标捡脚下，带坐标走过去捡（地图上的 !）\n"
+					+ "open <x> <y>        打开该格的箱子或锁着的门\n"
+					+ "descend [x y]       下楼：不带坐标踩脚下楼梯，带坐标走到楼梯再下\n"
+					+ "ascend [x y]        上楼\n"
 					+ "rest                一直休息到被打断（回血用，周围安全时才用）\n"
 					+ "wait                原地等一回合\n"
 					+ "search              搜寻周围（找陷阱和暗门）\n"
@@ -57,7 +62,7 @@ public final class Autoplay {
 	private static final int MAX_EVENTS = 8;
 
 	private static final Pattern COMMAND =
-			Pattern.compile("\\b(go|wait|rest|search|use|throw|drop)\\b[\\s:：,，()（）\\[\\]]*([0-9]+(?:[\\s,，]+[0-9]+){0,2})?");
+			Pattern.compile("\\b(go|attack|pickup|open|descend|ascend|wait|rest|search|use|throw|drop)\\b[\\s:：,，()（）\\[\\]]*([0-9]+(?:[\\s,，]+[0-9]+){0,2})?");
 
 	private static boolean active;
 	private static boolean pending;
@@ -171,7 +176,14 @@ public final class Autoplay {
 			@Override
 			public void onFailure(String reason) {
 				pending = false;
-				stop(reason);
+				if (!active) return;
+				//偶发的空回复、截断、超时都按可重试处理，连续失败到上限才交还操作
+				record("（请求失败：" + reason + "）");
+				if (++failures >= MAX_FAILURES) {
+					stop(reason);
+				} else {
+					nextAt = Game.timeTotal + MIN_INTERVAL;
+				}
 			}
 		});
 	}
@@ -228,7 +240,7 @@ public final class Autoplay {
 
 		//只有「同一条命令且原地不动」才算重复：追击同一个敌人时位置在变，是有效操作
 		boolean moved = posBefore != hero.pos;
-		if (moved || !sameAsLast || !result.isOk()) {
+		if (moved || !sameAsLast || !result.isOk() || command.startsWith("attack")) {
 			repeats = 0;
 		} else {
 			repeats++;
@@ -287,7 +299,13 @@ public final class Autoplay {
 					return error != null ? error : validateCell(parts[2], parts[3]);
 				}
 				case "go":
+				case "attack":
+				case "open":
 					return validateCell(parts[1], parts[2]);
+				case "pickup":
+				case "descend":
+				case "ascend":
+					return parts.length >= 3 ? validateCell(parts[1], parts[2]) : null;
 				default:
 					return null;
 			}
@@ -318,9 +336,16 @@ public final class Autoplay {
 			String verb = matcher.group(1);
 			if (verb.equals("wait") || verb.equals("rest") || verb.equals("search")) return verb;
 			String numbers = matcher.group(2);
-			if (numbers == null) continue;
+			if (numbers == null) {
+				//pickup/descend/ascend 可以不带坐标，表示脚下
+				if (verb.equals("pickup") || verb.equals("descend") || verb.equals("ascend")) return verb;
+				continue;
+			}
 			String[] parts = numbers.trim().split("[\\s,，]+");
-			if (verb.equals("go") && parts.length >= 2) return "go " + parts[0] + " " + parts[1];
+			if (parts.length >= 2 && (verb.equals("go") || verb.equals("attack") || verb.equals("open")
+					|| verb.equals("pickup") || verb.equals("descend") || verb.equals("ascend"))) {
+				return verb + " " + parts[0] + " " + parts[1];
+			}
 			if (verb.equals("use") && parts.length >= 1) return "use " + parts[0];
 			if (verb.equals("drop") && parts.length >= 1) return "drop " + parts[0];
 			if (verb.equals("throw") && parts.length >= 3) {
