@@ -6,12 +6,15 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.api.Api;
 import com.shatteredpixel.shatteredpixeldungeon.api.Result;
 import com.shatteredpixel.shatteredpixeldungeon.effects.FloatingText;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndMessage;
 import com.watabou.noosa.Game;
+import com.watabou.utils.Signal;
 
+import java.util.ArrayDeque;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -21,6 +24,9 @@ import java.util.regex.Pattern;
  *
  * 一次请求只换一个决策。走在路上、攻击动画、弹窗期间都不请求，所以一次
  * {@code go} 走到远处只需一次调用。任何失败、卡住或英雄阵亡都会自动交还操作。
+ *
+ * 每次请求带三类上下文：最近行动（命令与结果）、最近事件（游戏日志）、当前局面。
+ * 模型看不到自己上一步干了什么就会原地打转，所以前两类和局面一样重要。
  */
 public final class Autoplay {
 
@@ -38,14 +44,17 @@ public final class Autoplay {
 					+ "玩法要点：地上的物品值得顺路捡（地图上的 !）；更好的武器护甲、成对的戒指要换上（use）；\n"
 					+ "血少先治疗或休息；饥饿时吃东西；被打不过的敌人追上就投掷药剂或用卷轴；\n"
 					+ "下楼（地图上的 >）才能到更深的楼层。\n"
+					+ "参考最近行动与最近事件：不要重复已经失败的操作，事件里说你缺钥匙就别再开那个箱子。\n"
 					+ "只输出命令本身：不要解释、不要引号、不要代码块。\n";
 
 	/** 两次请求之间的最短间隔，防止空转命令把请求打满。 */
 	private static final float MIN_INTERVAL = 1f;
 	/** 同一条命令连续出现这么多次就认为卡住了。 */
-	private static final int MAX_REPEATS = 8;
+	private static final int MAX_REPEATS = 4;
 	/** 连续这么多条命令执行失败就交还操作。 */
 	private static final int MAX_FAILURES = 5;
+	private static final int MAX_HISTORY = 10;
+	private static final int MAX_EVENTS = 8;
 
 	private static final Pattern COMMAND =
 			Pattern.compile("\\b(go|wait|rest|search|use|throw|drop)\\b[\\s:：,，()（）\\[\\]]*([0-9]+(?:[\\s,，]+[0-9]+){0,2})?");
@@ -57,8 +66,25 @@ public final class Autoplay {
 	private static int failures;
 	private static float nextAt;
 	private static String lastCommand = "";
-	private static String lastError = "";
 	private static String lastNotice = "";
+
+	private static final ArrayDeque<String> history = new ArrayDeque<>();
+	private static final ArrayDeque<String> events = new ArrayDeque<>();
+	/** 当前这条命令执行期间冒出来的事件，用来把结果和因果一起回喂。 */
+	private static final java.util.ArrayList<String> outcomes = new java.util.ArrayList<>();
+
+	private static final Signal.Listener<String> logListener = new Signal.Listener<String>() {
+		@Override
+		public boolean onSignal(String text) {
+			if (text == null || text.equals(GLog.NEW_LINE)) return false;
+			//自己打的决策日志不喂回去
+			if (text.startsWith("AI：") || text.startsWith("AI: ")) return false;
+			events.addLast(text);
+			while (events.size() > MAX_EVENTS) events.removeFirst();
+			outcomes.add(text);
+			return false;
+		}
+	};
 
 	private Autoplay() {
 	}
@@ -100,8 +126,10 @@ public final class Autoplay {
 		repeats = 0;
 		failures = 0;
 		lastCommand = "";
-		lastError = "";
 		lastNotice = "";
+		history.clear();
+		events.clear();
+		GLog.update.add(logListener);
 		nextAt = Game.timeTotal;
 
 		FloatingText.show(hero.sprite.x + hero.sprite.width / 2f, hero.sprite.y - 3,
@@ -113,6 +141,7 @@ public final class Autoplay {
 		active = false;
 		pending = false;
 		if (!wasActive) return;
+		GLog.update.remove(logListener);
 		if (reason != null) {
 			notice(Messages.get(Autoplay.class, "stopped", reason));
 		}
@@ -132,11 +161,7 @@ public final class Autoplay {
 		if (!hero.ready || GameScene.showingWindow()) return;
 
 		pending = true;
-		String view = PlayerView.serialize();
-		if (!lastError.isEmpty()) {
-			view = "上一步执行失败：" + lastError + "\n\n" + view;
-		}
-		AiApi.complete(SYSTEM, view, new AiApi.TextCallback() {
+		AiApi.complete(SYSTEM, buildRequest(), new AiApi.TextCallback() {
 			@Override
 			public void onText(String text) {
 				pending = false;
@@ -151,6 +176,22 @@ public final class Autoplay {
 		});
 	}
 
+	private static String buildRequest() {
+		StringBuilder sb = new StringBuilder();
+		if (!history.isEmpty()) {
+			sb.append("最近行动（旧→新）：\n");
+			for (String line : history) sb.append(line).append('\n');
+			sb.append('\n');
+		}
+		if (!events.isEmpty()) {
+			sb.append("最近事件（旧→新）：\n");
+			for (String line : events) sb.append(line).append('\n');
+			sb.append('\n');
+		}
+		sb.append(PlayerView.serialize());
+		return sb.toString();
+	}
+
 	private static void decide(String reply) {
 		Hero hero = Dungeon.hero;
 		//请求在途时局面可能变了（玩家自己点了一下、开了窗），这一条就作废
@@ -158,23 +199,48 @@ public final class Autoplay {
 
 		String command = firstCommand(reply);
 		if (command == null) {
-			stop(Messages.get(Autoplay.class, "no_command"));
+			record("（上一条回复无法解析，请只回一行命令，不要解释）");
+			if (++failures >= MAX_FAILURES) {
+				stop(Messages.get(Autoplay.class, "no_command"));
+			}
+			nextAt = Game.timeTotal + MIN_INTERVAL;
 			return;
 		}
 
-		if (command.equals(lastCommand)) {
-			if (++repeats >= MAX_REPEATS) {
-				stop(Messages.get(Autoplay.class, "stuck", command));
-				return;
+		boolean sameAsLast = command.equals(lastCommand);
+		lastCommand = command;
+
+		//编号越界、坐标出图这类错误在本地就能判，不该真的去执行
+		String invalid = validate(command);
+		if (invalid != null) {
+			record(command + " -> 未执行：" + invalid);
+			if (++failures >= MAX_FAILURES) {
+				stop(Messages.get(Autoplay.class, "rejected", command, invalid));
 			}
-		} else {
-			repeats = 0;
-			lastCommand = command;
+			nextAt = Game.timeTotal + MIN_INTERVAL;
+			return;
 		}
 
+		outcomes.clear();
+		int posBefore = hero.pos;
 		Result result = Api.execute(command);
+		String outcome = outcomeOf(result);
+
+		//只有「同一条命令且原地不动」才算重复：追击同一个敌人时位置在变，是有效操作
+		boolean moved = posBefore != hero.pos;
+		if (moved || !sameAsLast || !result.isOk()) {
+			repeats = 0;
+		} else {
+			repeats++;
+			outcome += "（执行后位置没有变化，重复它不会有新效果，请换目标）";
+		}
+		record(command + " -> " + outcome);
+
+		if (repeats >= MAX_REPEATS) {
+			stop(Messages.get(Autoplay.class, "stuck", command));
+			return;
+		}
 		if (!result.isOk()) {
-			lastError = command + " -> " + result.error();
 			if (++failures >= MAX_FAILURES) {
 				stop(Messages.get(Autoplay.class, "rejected", command, result.error()));
 			}
@@ -182,11 +248,66 @@ public final class Autoplay {
 			return;
 		}
 		failures = 0;
-		lastError = "";
 		steps++;
 		lastNotice = "";
 		GLog.i(Messages.get(Autoplay.class, "log", command));
 		nextAt = Game.timeTotal + MIN_INTERVAL;
+	}
+
+	/** 命令的结果：成功时附上它引发的游戏事件，失败时给错误。 */
+	private static String outcomeOf(Result result) {
+		if (!result.isOk()) return result.error();
+		if (outcomes.isEmpty()) return "完成，没有新情况";
+		StringBuilder sb = new StringBuilder();
+		//最多带两条，避免长文本把历史淹掉
+		int from = Math.max(0, outcomes.size() - 2);
+		for (int i = from; i < outcomes.size(); i++) {
+			if (sb.length() > 0) sb.append('；');
+			sb.append(outcomes.get(i));
+		}
+		return sb.toString();
+	}
+
+	private static void record(String line) {
+		history.addLast(line);
+		while (history.size() > MAX_HISTORY) history.removeFirst();
+	}
+
+	private static String validate(String command) {
+		Hero hero = Dungeon.hero;
+		if (hero == null) return "no hero";
+		String[] parts = command.split(" ");
+		try {
+			switch (parts[0]) {
+				case "use":
+				case "drop":
+					return validateItem(hero, parts[1]);
+				case "throw": {
+					String error = validateItem(hero, parts[1]);
+					return error != null ? error : validateCell(parts[2], parts[3]);
+				}
+				case "go":
+					return validateCell(parts[1], parts[2]);
+				default:
+					return null;
+			}
+		} catch (RuntimeException e) {
+			return "命令格式不对";
+		}
+	}
+
+	private static String validateItem(Hero hero, String index) {
+		int n = Integer.parseInt(index);
+		if (PlayerView.itemAt(hero, n) == null) return "背包里没有第 " + n + " 件物品";
+		return null;
+	}
+
+	private static String validateCell(String xs, String ys) {
+		Level level = Dungeon.level;
+		int x = Integer.parseInt(xs), y = Integer.parseInt(ys);
+		if (x < 0 || y < 0 || x >= level.width() || y >= level.height()) return "坐标超出地图";
+		//走向未探索格、贴墙格都是探路的正常手段，能不能到交给 Hero.handle 判断
+		return null;
 	}
 
 	/** 模型爱加解释、括号、中文标点：在回复里找第一条能认出来的命令。 */
