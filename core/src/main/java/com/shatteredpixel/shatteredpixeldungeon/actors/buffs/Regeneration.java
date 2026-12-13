@@ -54,9 +54,7 @@ public class Regeneration extends Buff {
                 Buff.affect(Dungeon.hero, ChaoticCenser.CenserGasTracker.class);
             }
 
-            //凝血戒指把血凝住了，自然回复停摆
-            if (regenOn() && target.HP < regencap() && !((Hero) target).isStarving()
-                    && target.buff(com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing.Clotting.class) == null) {
+            if (regenOn() && target.HP < regencap() && !((Hero) target).isStarving()) {
                 boolean chaliceCursed = false;
                 int chaliceLevel = -1;
                 if (target.buff(MagicImmune.class) == null) {

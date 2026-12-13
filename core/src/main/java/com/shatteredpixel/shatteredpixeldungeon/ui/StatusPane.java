@@ -27,7 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TrueShield;
-import com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfBloodmagic;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CircleArc;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -64,7 +64,7 @@ public class StatusPane extends Component {
 	private Image shieldHP;
 	private Image hp;
 	private Image Dot; //a visual darkening over HP and shield that shows total incoming DOT
-	private ColorBlock clottingBar; //凝血护盾单独的黄色盾条
+	private ColorBlock clottingBar; //真实护盾单独的黄色盾条
 	private BitmapText hpText;
 	private Button heroInfoOnBar;
 
@@ -387,7 +387,7 @@ public class StatusPane extends Component {
 
 		if (clotting > 0) {
 			clottingBar.visible = true;
-			int cap = ClottingRing.shieldCap(Dungeon.hero);
+			int cap = RingOfBloodmagic.shieldCap(Dungeon.hero);
 			clottingBar.scale.x = Math.min(1f, clotting / (float)Math.max(1, cap)) * (hp.width() - 1);
 		} else {
 			clottingBar.visible = false;

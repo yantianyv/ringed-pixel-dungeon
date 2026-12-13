@@ -530,11 +530,29 @@ public final class DebugActions {
 			return "used " + command.arg(0);
 		});
 
+		hero("ringlevel", (hero, command) -> {
+			Item proto = newItem(command.arg(0));
+			Item item = hero.belongings.getItem(proto.getClass());
+			if (item == null) return "not in inventory";
+			item.level(command.intArg(1, 0));
+			item.cursed = false;
+			item.levelKnown = true;
+			item.identify();
+			return "level=" + item.level() + " cursed=" + item.cursed;
+		});
+
 		hero("info", (hero, command) -> {
 			Item proto = newItem(command.arg(0));
 			Item item = hero.belongings.getItem(proto.getClass());
 			if (item == null) return "not in inventory";
-			return "name=" + item.name() + " | info=" + item.info();
+			String extra = "";
+			if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring) {
+				com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring r =
+						(com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring) item;
+				extra = " | cursed=" + r.cursed + " level=" + r.level() + " buffedLvl=" + r.buffedLvl()
+						+ " soloBonus=" + r.soloBonus() + " soloBuffedBonus=" + r.soloBuffedBonus();
+			}
+			return "name=" + item.name() + extra + " | info=" + item.info();
 		});
 
 		hero("clotting", (hero, command) -> {
@@ -542,8 +560,8 @@ public final class DebugActions {
 					hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TrueShield.class);
 			return "hp=" + hero.HP + "/" + hero.HT
 					+ " shield=" + (s == null ? 0 : s.shielding())
-					+ " cap=" + com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing.shieldCap(hero)
-					+ " interval=" + com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing.interval(hero)
+					+ " cap=" + com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfBloodmagic.shieldCap(hero)
+					+ " interval=" + com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfBloodmagic.interval(hero)
 					+ " shielding=" + hero.shielding();
 		});
 

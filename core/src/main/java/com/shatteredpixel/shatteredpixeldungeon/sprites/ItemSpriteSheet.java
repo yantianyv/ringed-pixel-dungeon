@@ -1056,6 +1056,7 @@ public class ItemSpriteSheet {
 		public static final int RING_WEALTH = 1011;
 		public static final int RING_HEAL = 1012;
 		public static final int OLD_RING = 1013;
+		public static final int RING_CLOTTING = 1014;
 
 		static {
 			//角标美术在 8x8 格里靠左上，整格取帧会把右侧与下方的透明边距算进去，
@@ -1074,6 +1075,7 @@ public class ItemSpriteSheet {
 			assignRingedIconRect( RING_WEALTH,    0, 0, 7, 6 );
 			assignRingedIconRect( RING_HEAL,      0, 0, 6, 7 );
 			assignRingedIconRect( OLD_RING,       0, 0, 7, 7 );
+			assignRingedIconRect( RING_CLOTTING,  0, 0, 7, 7 );
 		}
 
 		private static void assignRingedIconRect( int icon, int offsetX, int offsetY, int width, int height ) {

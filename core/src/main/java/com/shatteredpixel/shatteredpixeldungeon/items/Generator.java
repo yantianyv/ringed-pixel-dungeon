@@ -77,6 +77,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotio
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfAgility;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfBloodmagic;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfDefender;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfDiscount;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy;
@@ -549,8 +550,9 @@ public class Generator {
                 RingOfTakeout.class,
                 RingOfNahida.class,
                 RingOfDiscount.class,
-                RingOfHeal.class};
-            RING.defaultProbs = new float[]{0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
+                RingOfHeal.class,
+                RingOfBloodmagic.class};
+            RING.defaultProbs = new float[]{0, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3};
             RING.probs = RING.defaultProbs.clone();
 
             ARTIFACT.classes = new Class<?>[]{
