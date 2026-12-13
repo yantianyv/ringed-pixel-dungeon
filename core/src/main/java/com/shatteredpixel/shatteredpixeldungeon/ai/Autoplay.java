@@ -58,12 +58,20 @@ public final class Autoplay {
 	private static float nextAt;
 	private static String lastCommand = "";
 	private static String lastError = "";
+	private static String lastNotice = "";
 
 	private Autoplay() {
 	}
 
 	public static boolean active() {
 		return active;
+	}
+
+	/** 给状态条看的当前一句话。 */
+	public static String status() {
+		if (!lastNotice.isEmpty()) return lastNotice;
+		if (pending) return "AI 正在思考…（已决策 " + steps + " 次）";
+		return "AI 托管中 · 已决策 " + steps + " 次";
 	}
 
 	public static void toggle() {
@@ -93,6 +101,7 @@ public final class Autoplay {
 		failures = 0;
 		lastCommand = "";
 		lastError = "";
+		lastNotice = "";
 		nextAt = Game.timeTotal;
 
 		FloatingText.show(hero.sprite.x + hero.sprite.width / 2f, hero.sprite.y - 3,
@@ -175,6 +184,7 @@ public final class Autoplay {
 		failures = 0;
 		lastError = "";
 		steps++;
+		lastNotice = "";
 		GLog.i(Messages.get(Autoplay.class, "log", command));
 		nextAt = Game.timeTotal + MIN_INTERVAL;
 	}

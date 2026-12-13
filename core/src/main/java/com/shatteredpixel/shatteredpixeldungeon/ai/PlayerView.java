@@ -231,13 +231,25 @@ public final class PlayerView {
 		StringBuilder sb = new StringBuilder();
 		int index = 0;
 		for (Item item : hero.belongings) {
-			if (sb.length() > 0) sb.append(' ');
 			sb.append(index++).append('=').append(item.name());
 			if (item.quantity() > 1) sb.append('×').append(item.quantity());
 			if (item.isEquipped(hero)) sb.append("(已装备)");
 			if (item.cursed) sb.append("(诅咒)");
+			//没鉴定就只给名字，和玩家看背包的信息量一致
+			if (item.isIdentified()) {
+				sb.append("：").append(shortDesc(item.desc()));
+			}
+			sb.append('\n');
 		}
-		return sb.length() == 0 ? "空" : sb.toString();
+		return sb.length() == 0 ? "空" : sb.toString().trim();
+	}
+
+	/** 物品说明压成一段：去掉占位符，限长，避免长文本把局面淹掉。 */
+	private static String shortDesc(String desc) {
+		if (desc == null) return "";
+		String text = desc.replaceAll("\\s+", " ").trim();
+		if (text.length() > 240) text = text.substring(0, 240) + "…";
+		return text;
 	}
 
 }

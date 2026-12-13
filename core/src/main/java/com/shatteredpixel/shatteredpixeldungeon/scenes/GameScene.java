@@ -97,6 +97,7 @@ import com.shatteredpixel.shatteredpixeldungeon.tiles.WallBlockingTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.AutoplayBanner;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AutoplayOverlay;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Banner;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BossHealthBar;
@@ -178,6 +179,7 @@ public class GameScene extends PixelScene {
 
     private MenuPane menu;
     private AutoplayOverlay autoplayOverlay;
+    private AutoplayBanner autoplayBanner;
     private StatusPane status;
 
     private BossHealthBar boss;
@@ -504,6 +506,11 @@ public class GameScene extends PixelScene {
             blocker.camera = uiCamera;
             add(blocker);
         }
+
+        autoplayBanner = new AutoplayBanner();
+        autoplayBanner.camera = uiCamera;
+        autoplayBanner.setRect(0, 0, uiCamera.width, AutoplayBanner.barHeight());
+        add(autoplayBanner);
 
         layoutTags();
 
@@ -977,6 +984,7 @@ public class GameScene extends PixelScene {
         float tagLeft = tagsOnLeft ? 0 : uiCamera.width - tagWidth;
 
         float y = SPDSettings.interfaceSize() == 0 ? scene.toolbar.top() - 2 : scene.status.top() - 2;
+        scene.autoplayBanner.setRect(0, 0, uiCamera.width, AutoplayBanner.barHeight());
         if (SPDSettings.interfaceSize() == 0) {
             if (tagsOnLeft) {
                 scene.log.setRect(tagWidth, y, uiCamera.width - tagWidth - insets.right, 0);
