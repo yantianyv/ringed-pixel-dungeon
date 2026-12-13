@@ -50,6 +50,8 @@ public final class Autoplay {
 					+ "血少先治疗或休息；饥饿时吃东西；被打不过的敌人追上就投掷药剂或用卷轴；\n"
 					+ "下楼（地图上的 >）才能到更深的楼层。\n"
 					+ "参考最近行动与最近事件：不要重复已经失败的操作，事件里说你缺钥匙就别再开那个箱子。\n"
+					+ "附带当前画面截图：用它识别房间类型（陷阱房/迷宫/花园/宝藏房等）、门和物品图标，\n"
+					+ "命令里的坐标以文字局面和字符画地图为准，不要用截图估坐标。\n"
 					+ "只输出命令本身：不要解释、不要引号、不要代码块。\n";
 
 	/** 两次请求之间的最短间隔，防止空转命令把请求打满。 */
@@ -72,6 +74,8 @@ public final class Autoplay {
 	private static float nextAt;
 	private static String lastCommand = "";
 	private static String lastNotice = "";
+	/** 模型/供应商不接受截图时降级为纯文本，不再重试图。 */
+	private static boolean vision = true;
 
 	private static final ArrayDeque<String> history = new ArrayDeque<>();
 	private static final ArrayDeque<String> events = new ArrayDeque<>();
@@ -132,6 +136,7 @@ public final class Autoplay {
 		failures = 0;
 		lastCommand = "";
 		lastNotice = "";
+		vision = true;
 		history.clear();
 		events.clear();
 		GLog.update.add(logListener);
@@ -166,7 +171,9 @@ public final class Autoplay {
 		if (!hero.ready || GameScene.showingWindow()) return;
 
 		pending = true;
-		AiApi.complete(SYSTEM, buildRequest(), new AiApi.TextCallback() {
+		String image = vision ? ViewCapture.dataUrl() : null;
+		final boolean usedImage = image != null;
+		AiApi.complete(SYSTEM, buildRequest(), image, new AiApi.TextCallback() {
 			@Override
 			public void onText(String text) {
 				pending = false;
@@ -177,6 +184,13 @@ public final class Autoplay {
 			public void onFailure(String reason) {
 				pending = false;
 				if (!active) return;
+				if (usedImage) {
+					//供应商或模型不支持图片输入，之后都只发文字
+					vision = false;
+					record("（截图未被接受，之后只发文字局面）");
+					nextAt = Game.timeTotal + MIN_INTERVAL;
+					return;
+				}
 				//偶发的空回复、截断、超时都按可重试处理，连续失败到上限才交还操作
 				record("（请求失败：" + reason + "）");
 				if (++failures >= MAX_FAILURES) {

@@ -101,13 +101,24 @@ public enum AiProvider {
 
 	/** reasoningEffort：DeepSeek 的思考强度（low/high/max），null 表示不指定。 */
 	public String chatBody(String model, String system, String user, int maxTokens, String reasoningEffort) {
+		return chatBody(model, system, user, maxTokens, reasoningEffort, null);
+	}
+
+	/** imageDataUrl：可选的画面截图（data:image/png;base64,...），只有 OpenAI 方言支持。 */
+	public String chatBody(String model, String system, String user, int maxTokens, String reasoningEffort,
+			String imageDataUrl) {
 		String modelJson = quote(model);
 		String systemJson = quote(system);
 		String userJson = quote(user);
 		if (dialect == Dialect.OPENAI) {
+			String userContent = userJson;
+			if (imageDataUrl != null) {
+				userContent = "[{\"type\":\"text\",\"text\":" + userJson + "},"
+						+ "{\"type\":\"image_url\",\"image_url\":{\"url\":" + quote(imageDataUrl) + "}}]";
+			}
 			String body = "{\"model\":" + modelJson
 					+ ",\"messages\":[{\"role\":\"system\",\"content\":" + systemJson + "},"
-					+ "{\"role\":\"user\",\"content\":" + userJson + "}]"
+					+ "{\"role\":\"user\",\"content\":" + userContent + "}]"
 					+ ",\"max_tokens\":" + maxTokens
 					+ ",\"stream\":false}";
 			if (this == DEEPSEEK) {

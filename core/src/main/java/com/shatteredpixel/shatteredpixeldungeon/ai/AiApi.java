@@ -132,9 +132,13 @@ public final class AiApi {
 
 	/** 用当前设置问一次，拿回一段纯文本。思考开低强度：思考链占输出额度，max_tokens 不能太小。 */
 	public static void complete(String system, String user, TextCallback callback) {
+		complete(system, user, null, callback);
+	}
+
+	public static void complete(String system, String user, String imageDataUrl, TextCallback callback) {
 		AiProvider provider = AiProvider.from(SPDSettings.aiProvider());
 		complete(provider, SPDSettings.aiBaseUrl(), SPDSettings.aiApiKey(), SPDSettings.aiModel(),
-				system, user, 2048, "low", callback);
+				system, user, 2048, "low", imageDataUrl, callback);
 	}
 
 	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
@@ -144,6 +148,12 @@ public final class AiApi {
 
 	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
 			String system, String user, int maxTokens, String reasoningEffort, TextCallback callback) {
+		complete(provider, baseUrl, apiKey, model, system, user, maxTokens, reasoningEffort, null, callback);
+	}
+
+	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
+			String system, String user, int maxTokens, String reasoningEffort, String imageDataUrl,
+			TextCallback callback) {
 		if (missingConfig(provider, baseUrl, apiKey, callback)) return;
 		if (model == null || model.isEmpty()) {
 			callback.onFailure("missing model");
@@ -154,7 +164,7 @@ public final class AiApi {
 		request.setUrl(provider.chatUrl(baseUrl));
 		applyHeaders(request, provider, apiKey);
 		request.setHeader("Content-Type", "application/json");
-		request.setContent(provider.chatBody(model, system, user, maxTokens, reasoningEffort));
+		request.setContent(provider.chatBody(model, system, user, maxTokens, reasoningEffort, imageDataUrl));
 
 		send(request, new Net.HttpResponseListener() {
 
