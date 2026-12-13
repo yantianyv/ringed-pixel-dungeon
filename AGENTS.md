@@ -26,7 +26,8 @@ Windows 用 `gradlew.bat` 替代 `./gradlew`。
 - `gradle.properties` 三项：`android.enableR8.fullMode=false`（否则 Shattered 崩溃）、`android.overridePathCheck=true`（路径含中文/非 ASCII）、`android.useAndroidX=true`（libGDX 1.14 依赖）。
 - `gdxVersion` **不得降回 ≤1.12.1**：旧版 `GLSurfaceView20.onCreateInputConnection()` 上报 `inputType=144`，命中 Flyme「密码保护」判定，魅族手机无法截屏。libGDX ≥1.14.0 + `appAndroidMinSDK = 21` + `android.useAndroidX=true` 是一组，调整时不要拆散。
 - 版本号、包名、SDK 版本等元数据以 `build.gradle` / `gradle.properties` 为准，改动前读源文件。
-- **版本号（`appVersionCode` / `appVersionName`）只由用户拍板**：不主动升、不顺手升、不因为「合并了上游」「内容变多了」自行改数字。没被要求时保持原值，需要升就在对话里问一次并等答复；擅自改动会让未定稿的内容顶掉已发布版本号，或两个内容不同的包撞同一个名字。
+- **版本号只在 release 时改**（`appVersionCode` / `appVersionName`）：开发期间一直沿用上一个已发布版本的号，不管期间合进了多少内容；改动本身归入下一个版本（如开发期仍用 `0.1.7_spd4.0.3`、代码升到 `0.1.8`）。升号由用户拍板，不要因为「合并了上游」「内容变多了」自行改；开发期提前升号会让未定稿的内容顶掉已发布版本。
+- **更新日志按「改动归属的下一个版本」写**：开发期的 `UpdateLogs.md` 段标题就是那个尚未发布的版本号（如 `## v0.1.8`），与 `build.gradle` 里仍在沿用的旧版本号不一致是正常的。
 
 ## 目录结构
 
