@@ -32,6 +32,10 @@ public final class AiApi {
 		void onResult(boolean reachable, String detail);
 	}
 
+	public interface TextCallback extends Failure {
+		void onText(String text);
+	}
+
 	private static final int TIMEOUT_MS = 20000;
 
 	private AiApi() {
@@ -126,6 +130,63 @@ public final class AiApi {
 		});
 	}
 
+	/** 用当前设置问一次，拿回一段纯文本。 */
+	public static void complete(String system, String user, TextCallback callback) {
+		AiProvider provider = AiProvider.from(SPDSettings.aiProvider());
+		complete(provider, SPDSettings.aiBaseUrl(), SPDSettings.aiApiKey(), SPDSettings.aiModel(),
+				system, user, 64, callback);
+	}
+
+	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
+			String system, String user, int maxTokens, TextCallback callback) {
+		if (missingConfig(provider, baseUrl, apiKey, callback)) return;
+		if (model == null || model.isEmpty()) {
+			callback.onFailure("missing model");
+			return;
+		}
+
+		Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.POST);
+		request.setUrl(provider.chatUrl(baseUrl));
+		applyHeaders(request, provider, apiKey);
+		request.setHeader("Content-Type", "application/json");
+		request.setContent(provider.chatBody(model, system, user, maxTokens));
+
+		send(request, new Net.HttpResponseListener() {
+
+			@Override
+			public void handleHttpResponse(Net.HttpResponse response) {
+				int status = response.getStatus().getStatusCode();
+				if (status < 200 || status >= 300) {
+					onRender(() -> callback.onFailure("HTTP " + status));
+					return;
+				}
+				String text;
+				try {
+					text = parseText(provider, response.getResultAsString());
+				} catch (Exception e) {
+					onRender(() -> callback.onFailure(e.getClass().getSimpleName()));
+					return;
+				}
+				if (text == null || text.trim().isEmpty()) {
+					onRender(() -> callback.onFailure("empty reply"));
+				} else {
+					String reply = text.trim();
+					onRender(() -> callback.onText(reply));
+				}
+			}
+
+			@Override
+			public void failed(Throwable t) {
+				onRender(() -> callback.onFailure(message(t)));
+			}
+
+			@Override
+			public void cancelled() {
+				onRender(() -> callback.onFailure("cancelled"));
+			}
+		});
+	}
+
 	private static boolean missingConfig(AiProvider provider, String baseUrl, String apiKey,
 			Failure callback) {
 		if (provider.needsBaseUrl() && (baseUrl == null || baseUrl.trim().isEmpty())) {
@@ -161,6 +222,23 @@ public final class AiApi {
 
 	private static String message(Throwable t) {
 		return t == null || t.getMessage() == null ? "connection failed" : t.getMessage();
+	}
+
+	private static String parseText(AiProvider provider, String body) {
+		JsonValue root = new JsonReader().parse(body);
+		if (provider.dialect() == AiProvider.Dialect.ANTHROPIC) {
+			JsonValue content = root.get("content");
+			if (content == null) return null;
+			for (JsonValue entry = content.child; entry != null; entry = entry.next) {
+				String text = entry.getString("text", null);
+				if (text != null) return text;
+			}
+			return null;
+		}
+		JsonValue choices = root.get("choices");
+		if (choices == null || choices.child == null) return null;
+		JsonValue message = choices.child.get("message");
+		return message == null ? null : message.getString("content", null);
 	}
 
 	private static List<String> parseModels(String body) {

@@ -94,8 +94,60 @@ public enum AiProvider {
 				+ ",\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}";
 	}
 
+	/** 一次完整对话：系统提示一条、玩家输入一条。 */
+	public String chatBody(String model, String system, String user, int maxTokens) {
+		String modelJson = quote(model);
+		String systemJson = quote(system);
+		String userJson = quote(user);
+		if (dialect == Dialect.OPENAI) {
+			return "{\"model\":" + modelJson
+					+ ",\"messages\":[{\"role\":\"system\",\"content\":" + systemJson + "},"
+					+ "{\"role\":\"user\",\"content\":" + userJson + "}]"
+					+ ",\"max_tokens\":" + maxTokens
+					+ ",\"stream\":false}";
+		}
+		//Anthropic 的 system 是顶层字段，不放在 messages 里
+		return "{\"model\":" + modelJson
+				+ ",\"system\":" + systemJson
+				+ ",\"max_tokens\":" + maxTokens
+				+ ",\"messages\":[{\"role\":\"user\",\"content\":" + userJson + "}]}";
+	}
+
 	private static String quote(String value) {
-		return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+		if (value == null) return "\"\"";
+		StringBuilder sb = new StringBuilder(value.length() + 2);
+		sb.append('"');
+		for (int i = 0; i < value.length(); i++) {
+			char c = value.charAt(i);
+			switch (c) {
+				case '"':
+					sb.append("\\\"");
+					break;
+				case '\\':
+					sb.append("\\\\");
+					break;
+				case '\n':
+					sb.append("\\n");
+					break;
+				case '\r':
+					sb.append("\\r");
+					break;
+				case '\t':
+					sb.append("\\t");
+					break;
+				default:
+					//裸控制字符会让整个请求体变成非法 JSON
+					if (c < 0x20) {
+						String hex = Integer.toHexString(c);
+						sb.append("\\u");
+						for (int pad = hex.length(); pad < 4; pad++) sb.append('0');
+						sb.append(hex);
+					} else {
+						sb.append(c);
+					}
+			}
+		}
+		return sb.append('"').toString();
 	}
 
 	public static AiProvider from(String id) {

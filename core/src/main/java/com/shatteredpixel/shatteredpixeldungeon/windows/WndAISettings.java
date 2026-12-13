@@ -8,6 +8,7 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.watabou.noosa.ui.Component;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
+import com.shatteredpixel.shatteredpixeldungeon.ui.CheckBox;
 import com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ScrollPane;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Window;
@@ -34,6 +35,7 @@ public class WndAISettings extends Window {
 	private RedButton btnApiKey;
 	private RedButton btnClearKey;
 	private RedButton btnModel;
+	private CheckBox chkAutoplay;
 	private RenderedTextBlock notice;
 	private RedButton btnClose;
 
@@ -82,6 +84,16 @@ public class WndAISettings extends Window {
 			}
 		};
 		add(btnModel);
+
+		chkAutoplay = new CheckBox(Messages.get(this, "ai_autoplay")) {
+			@Override
+			protected void onClick() {
+				super.onClick();
+				SPDSettings.aiAutoplayButton(checked());
+			}
+		};
+		chkAutoplay.checked(SPDSettings.aiAutoplayButton());
+		add(chkAutoplay);
 
 		notice = PixelScene.renderTextBlock(Messages.get(this, "ai_notice"), 6);
 		notice.hardlight(0x888888);
@@ -142,6 +154,9 @@ public class WndAISettings extends Window {
 
 		btnModel.setRect(0, pos, WIDTH, ROW);
 		pos = btnModel.bottom() + 2*GAP;
+
+		chkAutoplay.setRect(0, pos, WIDTH, ROW);
+		pos = chkAutoplay.bottom() + 2*GAP;
 
 		notice.maxWidth(WIDTH);
 		notice.setPos(0, pos);

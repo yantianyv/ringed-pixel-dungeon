@@ -28,6 +28,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.GamesInProgress;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
+import com.shatteredpixel.shatteredpixeldungeon.ai.Autoplay;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.HeroSelectScene;
@@ -65,6 +66,19 @@ public class WndGame extends Window {
 			}
 		});
 		curBtn.icon(Icons.get(Icons.PREFS));
+
+		// AI 托管（开关在 AI 设置里，默认不显示）
+		if (SPDSettings.aiAutoplayButton() && Dungeon.hero != null && Dungeon.hero.isAlive()) {
+			addButton(curBtn = new RedButton(Messages.get(this,
+					Autoplay.active() ? "ai_autoplay_stop" : "ai_autoplay_start")) {
+				@Override
+				protected void onClick() {
+					hide();
+					Autoplay.toggle();
+				}
+			});
+			curBtn.icon(Icons.get(Icons.TARGET));
+		}
 
 		if (GameScene.isTurnStuck()) {
 			addButton(curBtn = new RedButton(Messages.get(this, "turn_debug")) {

@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.api.Api;
+import com.shatteredpixel.shatteredpixeldungeon.api.PlayerActions;
 import com.shatteredpixel.shatteredpixeldungeon.debug.DebugActions;
 import com.shatteredpixel.shatteredpixeldungeon.debug.DebugServer;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
@@ -64,6 +65,7 @@ public class ShatteredPixelDungeon extends Game {
 		super.create();
 
 		Api.bindRenderThread();
+		PlayerActions.register();
 		if (DeviceCompat.isDebug()) {
 			DebugActions.register();
 			DebugServer.start();

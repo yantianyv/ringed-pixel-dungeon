@@ -1,0 +1,166 @@
+package com.shatteredpixel.shatteredpixeldungeon.ai;
+
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.badlogic.gdx.utils.IntMap;
+
+/**
+ * 玩家可见的局面快照。
+ *
+ * 与 {@code debug/DebugState} 的分界：这里不偷看。看不见的怪物、未探索的格子、
+ * 未鉴定的物品都不写进来，因为它同时是托管模式喂给模型的输入。
+ */
+public final class PlayerView {
+
+	private static final int MAX_MOBS = 12;
+	private static final int MAX_HEAPS = 8;
+	private static final int MAX_FRONTIER = 8;
+
+	private PlayerView() {
+	}
+
+	public static String serialize() {
+		Hero hero = Dungeon.hero;
+		Level level = Dungeon.level;
+		if (hero == null || level == null) return "";
+
+		int width = level.width();
+		StringBuilder sb = new StringBuilder(400);
+
+		sb.append("深度=").append(Dungeon.depth)
+				.append(" 生命=").append(hero.HP).append('/').append(hero.HT)
+				.append(" 金币=").append(Dungeon.gold)
+				.append(" 位置=(").append(hero.pos % width).append(',').append(hero.pos / width).append(')')
+				.append(" 地图宽高=").append(width).append('x').append(level.height());
+
+		String buffs = buffs(hero);
+		if (!buffs.isEmpty()) sb.append("\n状态: ").append(buffs);
+
+		sb.append("\n可见敌人: ").append(visibleMobs(hero, level, width));
+		sb.append("\n地面物品: ").append(visibleHeaps(level, width));
+		sb.append("\n出口: ").append(exits(level, width));
+		sb.append("\n未探索边缘: ").append(frontier(level, width));
+		sb.append("\n背包: ").append(inventory(hero));
+		return sb.toString();
+	}
+
+	/** 背包里第 index 件物品，顺序与 {@link #serialize()} 打印的一致。 */
+	public static Item itemAt(Hero hero, int index) {
+		if (hero == null || index < 0) return null;
+		int i = 0;
+		for (Item item : hero.belongings) {
+			if (i == index) return item;
+			i++;
+		}
+		return null;
+	}
+
+	private static String buffs(Hero hero) {
+		StringBuilder sb = new StringBuilder();
+		for (Buff buff : hero.buffs()) {
+			if (sb.length() > 0) sb.append(' ');
+			sb.append(buff.getClass().getSimpleName());
+		}
+		return sb.toString();
+	}
+
+	private static String visibleMobs(Hero hero, Level level, int width) {
+		StringBuilder sb = new StringBuilder();
+		int count = 0;
+		for (Mob mob : level.mobs) {
+			if (!mob.isAlive() || !level.heroFOV[mob.pos]) continue;
+			if (count++ >= MAX_MOBS) break;
+			if (sb.length() > 0) sb.append(' ');
+			sb.append(mob.id()).append('=').append(mob.name())
+					.append('(').append(mob.pos % width).append(',').append(mob.pos / width).append(')')
+					.append("hp").append(mob.HP).append('/').append(mob.HT);
+			if (level.adjacent(hero.pos, mob.pos)) sb.append(" 邻接");
+		}
+		return count == 0 ? "无" : sb.toString();
+	}
+
+	private static String visibleHeaps(Level level, int width) {
+		if (level.heaps == null) return "无";
+		StringBuilder sb = new StringBuilder();
+		int count = 0;
+		for (IntMap.Entry<Heap> entry : level.heaps.entries()) {
+			int cell = entry.key;
+			Heap heap = entry.value;
+			if (heap == null || heap.isEmpty() || !level.heroFOV[cell]) continue;
+			if (count++ >= MAX_HEAPS) break;
+			Item top = heap.peek();
+			if (sb.length() > 0) sb.append(' ');
+			sb.append('(').append(cell % width).append(',').append(cell / width).append(')')
+					.append(top == null ? "物品" : top.name());
+			if (heap.size() > 1) sb.append("×").append(heap.size());
+		}
+		return count == 0 ? "无" : sb.toString();
+	}
+
+	private static String exits(Level level, int width) {
+		if (level.transitions == null) return "无";
+		StringBuilder sb = new StringBuilder();
+		for (LevelTransition transition : level.transitions) {
+			//玩家只认得走过的楼梯
+			int cell = transition.cell();
+			if (!level.visited[cell]) continue;
+			String label;
+			switch (transition.type) {
+				case REGULAR_EXIT:
+				case BRANCH_EXIT:
+					label = "下楼";
+					break;
+				case REGULAR_ENTRANCE:
+				case BRANCH_ENTRANCE:
+					label = "上楼";
+					break;
+				default:
+					continue;
+			}
+			if (sb.length() > 0) sb.append(' ');
+			sb.append(label).append('(').append(cell % width).append(',')
+					.append(cell / width).append(')');
+		}
+		return sb.length() == 0 ? "无" : sb.toString();
+	}
+
+	private static String frontier(Level level, int width) {
+		StringBuilder sb = new StringBuilder();
+		int count = 0;
+		for (int cell = 0; cell < level.length() && count < MAX_FRONTIER; cell++) {
+			if (level.visited[cell] || !level.passable[cell]) continue;
+			boolean nextToVisited = false;
+			int x = cell % width;
+			int y = cell / width;
+			if (x > 0 && level.visited[cell - 1]) nextToVisited = true;
+			else if (x < width - 1 && level.visited[cell + 1]) nextToVisited = true;
+			else if (y > 0 && level.visited[cell - width]) nextToVisited = true;
+			else if (y < level.height() - 1 && level.visited[cell + width]) nextToVisited = true;
+			if (!nextToVisited) continue;
+			if (sb.length() > 0) sb.append(' ');
+			sb.append('(').append(cell % width).append(',').append(cell / width).append(')');
+			count++;
+		}
+		return count == 0 ? "无" : sb.toString();
+	}
+
+	private static String inventory(Hero hero) {
+		StringBuilder sb = new StringBuilder();
+		int index = 0;
+		for (Item item : hero.belongings) {
+			if (sb.length() > 0) sb.append(' ');
+			sb.append(index++).append('=').append(item.name());
+			if (item.quantity() > 1) sb.append('×').append(item.quantity());
+			if (item.isEquipped(hero)) sb.append("(已装备)");
+			if (item.cursed) sb.append("(诅咒)");
+		}
+		return sb.length() == 0 ? "空" : sb.toString();
+	}
+
+}
