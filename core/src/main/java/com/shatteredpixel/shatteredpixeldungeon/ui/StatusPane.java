@@ -26,6 +26,8 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.SPDAction;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TrueShield;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CircleArc;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -36,6 +38,7 @@ import com.shatteredpixel.shatteredpixeldungeon.windows.WndHero;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndKeyBindings;
 import com.watabou.input.GameAction;
 import com.watabou.noosa.BitmapText;
+import com.watabou.noosa.ColorBlock;
 import com.watabou.noosa.Camera;
 import com.watabou.noosa.Game;
 import com.watabou.noosa.Image;
@@ -61,6 +64,7 @@ public class StatusPane extends Component {
 	private Image shieldHP;
 	private Image hp;
 	private Image Dot; //a visual darkening over HP and shield that shows total incoming DOT
+	private ColorBlock clottingBar; //凝血护盾单独的黄色盾条
 	private BitmapText hpText;
 	private Button heroInfoOnBar;
 
@@ -166,6 +170,10 @@ public class StatusPane extends Component {
 		Dot.alpha(0.25f);
 		add( Dot );
 
+		clottingBar = new ColorBlock(1, 1, 0xFFFFD24A);
+		clottingBar.visible = false;
+		add( clottingBar );
+
 		hpText = new BitmapText(PixelScene.pixelFont);
 		hpText.alpha(0.6f);
 		add(hpText);
@@ -246,6 +254,10 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = x + 30;
 			hp.y = shieldHP.y = Dot.y = y + 19;
 
+			clottingBar.x = hp.x;
+			clottingBar.y = hp.y + hp.height + 1;
+			clottingBar.size(128, 2);
+
 			//大界面状态栏贴屏幕底部，条改放其上沿，避免被裁出屏幕
 			hungerGauge.setPos(x + 1, y - HungerGauge.heightFor() - 1);
 
@@ -293,6 +305,10 @@ public class StatusPane extends Component {
 			hp.x = shieldHP.x = Dot.x = hpleft;
 			hp.y = shieldHP.y = Dot.y = y + 2;
 
+			clottingBar.x = hp.x;
+			clottingBar.y = hp.y + hp.height + 1;
+			clottingBar.size(hp.width(), 2);
+
 			hungerGauge.setPos(x + 1, y + 47);
 
 			hpText.scale.set(PixelScene.align(0.5f));
@@ -335,7 +351,8 @@ public class StatusPane extends Component {
 		super.update();
 		
 		int health = Dungeon.hero.HP;
-		int shield = Dungeon.hero.shielding();
+		int clotting = TrueShield.amount(Dungeon.hero);
+		int shield = Dungeon.hero.shielding() - clotting;
 		int incomingDOT = Dungeon.hero.incomingDOT();
 		int max = Dungeon.hero.HT;
 
@@ -367,6 +384,14 @@ public class StatusPane extends Component {
 		shieldHP.scale.x = healthPercent + shieldPercent;
 		Dot.scale.x = Math.min(DOTPercent, shieldHP.scale.x);
 		Dot.x = shieldHP.x + shieldHP.width() - Dot.width();
+
+		if (clotting > 0) {
+			clottingBar.visible = true;
+			int cap = ClottingRing.shieldCap(Dungeon.hero);
+			clottingBar.scale.x = Math.min(1f, clotting / (float)Math.max(1, cap)) * (hp.width() - 1);
+		} else {
+			clottingBar.visible = false;
+		}
 
 		if (oldHP != health || oldShield != shield || oldMax != max){
 			if (shield <= 0) {
@@ -436,6 +461,7 @@ public class StatusPane extends Component {
 		hpCutout.alpha(value);
 		avatar.alpha(value);
 		shieldHP.alpha(value);
+		clottingBar.alpha(value);
 		hp.alpha(value);
 		hpText.alpha(0.6f*value);
 		exp.alpha(value);

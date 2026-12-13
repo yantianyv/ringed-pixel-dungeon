@@ -529,6 +529,33 @@ public final class DebugActions {
 			item.execute(hero, item.defaultAction());
 			return "used " + command.arg(0);
 		});
+
+		hero("info", (hero, command) -> {
+			Item proto = newItem(command.arg(0));
+			Item item = hero.belongings.getItem(proto.getClass());
+			if (item == null) return "not in inventory";
+			return "name=" + item.name() + " | info=" + item.info();
+		});
+
+		hero("clotting", (hero, command) -> {
+			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TrueShield s =
+					hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.TrueShield.class);
+			return "hp=" + hero.HP + "/" + hero.HT
+					+ " shield=" + (s == null ? 0 : s.shielding())
+					+ " cap=" + com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing.shieldCap(hero)
+					+ " interval=" + com.shatteredpixel.shatteredpixeldungeon.items.rings.specialrings.ClottingRing.interval(hero)
+					+ " shielding=" + hero.shielding();
+		});
+
+		hero("equip", (hero, command) -> {
+			Item proto = newItem(command.arg(0));
+			Item item = hero.belongings.getItem(proto.getClass());
+			if (item == null) return "not in inventory";
+			item.execute(hero, item.isEquipped(hero)
+					? com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem.AC_UNEQUIP
+					: com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem.AC_EQUIP);
+			return "equip -> " + item.name();
+		});
 	}
 
 	// ── 地图、图层与任务 ─────────────────────────────────────────────
@@ -699,7 +726,7 @@ public final class DebugActions {
 
 	private static Item newItem(String name) throws Exception {
 		String[] prefixes = {"", "quest.", "keys.", "scrolls.", "potions.", "rings.",
-				"artifacts.", "weapon.", "weapon.melee.", "weapon.missiles.",
+				"rings.specialrings.", "artifacts.", "weapon.", "weapon.melee.", "weapon.missiles.",
 				"armor.", "armor.glyphs.", "food.", "wands.", "stones.", "spells.",
 				"trinkets.", "jewels.", "bags."};
 		for (String prefix : prefixes) {
