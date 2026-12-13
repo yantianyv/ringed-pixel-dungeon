@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools">
+
+	<!-- 调试包允许明文 HTTP：联调本机 mock 服务、局域网内的自建模型服务都走 http。
+	     正式包不受影响，仍然按 targetSdk 的默认策略拒绝明文。 -->
+	<application
+		android:usesCleartextTraffic="true"
+		tools:replace="android:usesCleartextTraffic" />
+</manifest>

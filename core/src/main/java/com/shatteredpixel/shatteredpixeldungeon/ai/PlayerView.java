@@ -7,7 +7,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
+import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.badlogic.gdx.utils.IntMap;
 
 /**
@@ -47,6 +49,8 @@ public final class PlayerView {
 		sb.append("\n出口: ").append(exits(level, width));
 		sb.append("\n未探索边缘: ").append(frontier(level, width));
 		sb.append("\n背包: ").append(inventory(hero));
+		sb.append("\n地图（#墙 .地面 +门 >下楼 <上楼 ~水 \"草 @你 E敌人 !物品 ?已知未到）:");
+		sb.append('\n').append(map(hero, level, width));
 		return sb.toString();
 	}
 
@@ -64,6 +68,8 @@ public final class PlayerView {
 	private static String buffs(Hero hero) {
 		StringBuilder sb = new StringBuilder();
 		for (Buff buff : hero.buffs()) {
+			//没有状态栏图标的都是内部计时器，玩家看不见也不该让模型看见
+			if (buff.icon() == BuffIndicator.NONE) continue;
 			if (sb.length() > 0) sb.append(' ');
 			sb.append(buff.getClass().getSimpleName());
 		}
@@ -148,6 +154,77 @@ public final class PlayerView {
 			count++;
 		}
 		return count == 0 ? "无" : sb.toString();
+	}
+
+	/** 玩家视角的地图：只画走过或被测绘出来的格子，按已知边界裁掉空白。 */
+	private static String map(Hero hero, Level level, int width) {
+		int height = level.height();
+		int minX = width, maxX = -1, minY = height, maxY = -1;
+		for (int cell = 0; cell < level.length(); cell++) {
+			if (!known(level, cell)) continue;
+			int x = cell % width, y = cell / width;
+			if (x < minX) minX = x;
+			if (x > maxX) maxX = x;
+			if (y < minY) minY = y;
+			if (y > maxY) maxY = y;
+		}
+		if (maxX < 0) return "还没有探索过任何地方";
+
+		StringBuilder sb = new StringBuilder();
+		sb.append("纵\\横 ");
+		for (int x = minX; x <= maxX; x++) sb.append(x % 10);
+		for (int y = minY; y <= maxY; y++) {
+			sb.append('\n');
+			String label = String.valueOf(y);
+			for (int pad = label.length(); pad < 4; pad++) sb.append(' ');
+			sb.append(label).append(' ');
+			for (int x = minX; x <= maxX; x++) {
+				sb.append(tile(hero, level, y * width + x));
+			}
+		}
+		return sb.toString();
+	}
+
+	private static boolean known(Level level, int cell) {
+		return level.visited[cell] || level.mapped[cell];
+	}
+
+	private static char tile(Hero hero, Level level, int cell) {
+		if (cell == hero.pos) return '@';
+		if (!known(level, cell)) return ' ';
+		if (level.heroFOV[cell]) {
+			if (level.heaps != null && level.heaps.get(cell) != null && !level.heaps.get(cell).isEmpty()) {
+				return '!';
+			}
+			for (Mob mob : level.mobs) {
+				if (mob.isAlive() && mob.pos == cell) return 'E';
+			}
+		}
+		int terrain = level.map[cell];
+		switch (terrain) {
+			case Terrain.DOOR:
+			case Terrain.OPEN_DOOR:
+			case Terrain.LOCKED_DOOR:
+				return '+';
+			case Terrain.EXIT:
+			case Terrain.UNLOCKED_EXIT:
+			case Terrain.LOCKED_EXIT:
+				return '>';
+			case Terrain.ENTRANCE:
+			case Terrain.ENTRANCE_SP:
+				return '<';
+			case Terrain.WATER:
+				return '~';
+			case Terrain.GRASS:
+			case Terrain.HIGH_GRASS:
+			case Terrain.FURROWED_GRASS:
+				return '"';
+			default:
+				break;
+		}
+		if (!level.passable[cell]) return '#';
+		if (!level.visited[cell]) return '?';
+		return '.';
 	}
 
 	private static String inventory(Hero hero) {

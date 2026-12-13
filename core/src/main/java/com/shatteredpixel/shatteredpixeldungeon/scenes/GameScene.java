@@ -97,6 +97,7 @@ import com.shatteredpixel.shatteredpixeldungeon.tiles.WallBlockingTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.tiles.WallOcclusionTilemap;
 import com.shatteredpixel.shatteredpixeldungeon.ui.ActionIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.ui.AttackIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.ui.AutoplayOverlay;
 import com.shatteredpixel.shatteredpixeldungeon.ui.Banner;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BossHealthBar;
 import com.shatteredpixel.shatteredpixeldungeon.ui.CharHealthIndicator;
@@ -176,6 +177,7 @@ public class GameScene extends PixelScene {
     private HeroSprite hero;
 
     private MenuPane menu;
+    private AutoplayOverlay autoplayOverlay;
     private StatusPane status;
 
     private BossHealthBar boss;
@@ -418,6 +420,12 @@ public class GameScene extends PixelScene {
         for (int i = 0; i < buffBarRowAdjusts.length; i++) {
             buffBarRowAdjusts[i] = 0;
         }
+
+        // 托管浮层压在 HUD 下面、地图上面
+        autoplayOverlay = new AutoplayOverlay();
+        autoplayOverlay.camera = uiCamera;
+        autoplayOverlay.setRect(0, 0, uiCamera.width, uiCamera.height);
+        add(autoplayOverlay);
 
         menu = new MenuPane();
         menu.camera = uiCamera;
