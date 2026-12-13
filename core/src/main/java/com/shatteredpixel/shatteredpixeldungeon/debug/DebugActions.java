@@ -535,7 +535,7 @@ public final class DebugActions {
 			Item item = hero.belongings.getItem(proto.getClass());
 			if (item == null) return "not in inventory";
 			item.level(command.intArg(1, 0));
-			item.cursed = false;
+			if (command.has(2)) item.cursed = command.intArg(2) == 1;
 			item.levelKnown = true;
 			item.identify();
 			return "level=" + item.level() + " cursed=" + item.cursed;
