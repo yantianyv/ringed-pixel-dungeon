@@ -1,7 +1,9 @@
 package com.shatteredpixel.shatteredpixeldungeon.ai;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -65,13 +67,20 @@ public final class PlayerView {
 		return null;
 	}
 
-	private static String buffs(Hero hero) {
+	/** 玩家真能看见的敌人：在视野内、未隐身；隐身/潜行敌人不会出现在快照里。 */
+	public static boolean visibleEnemy(Hero hero, Level level, Mob mob) {
+		if (mob == null || !mob.isAlive() || mob.pos < 0 || mob.pos >= level.length()
+				|| !level.heroFOV[mob.pos] || mob.sprite == null || !mob.sprite.visible) return false;
+		return mob.alignment == Char.Alignment.ALLY || (mob.invisible <= 0 && mob.buff(Invisibility.class) == null);
+	}
+
+	public static String buffs(Hero hero) {
 		StringBuilder sb = new StringBuilder();
 		for (Buff buff : hero.buffs()) {
 			//没有状态栏图标的都是内部计时器，玩家看不见也不该让模型看见
 			if (buff.icon() == BuffIndicator.NONE) continue;
 			if (sb.length() > 0) sb.append(' ');
-			sb.append(buff.getClass().getSimpleName());
+			sb.append(buff.name());
 		}
 		return sb.toString();
 	}
@@ -80,36 +89,35 @@ public final class PlayerView {
 		StringBuilder sb = new StringBuilder();
 		int count = 0;
 		for (Mob mob : level.mobs) {
-			if (!mob.isAlive() || !level.heroFOV[mob.pos]) continue;
-			if (count++ >= MAX_MOBS) break;
+			if (!visibleEnemy(hero, level, mob)) continue;
+			if (count >= MAX_MOBS) break;
+			count++;
 			if (sb.length() > 0) sb.append(' ');
-			sb.append(mob.id()).append('=').append(mob.name())
-					.append('(').append(mob.pos % width).append(',').append(mob.pos / width).append(')')
-					.append("hp").append(mob.HP).append('/').append(mob.HT);
+			// 玩家界面上看得到名字与血条，但看不到隐藏状态或精确数值
+			sb.append(mob.name())
+					.append('(').append(mob.pos % width).append(',').append(mob.pos / width).append(')');
 			if (level.adjacent(hero.pos, mob.pos)) sb.append(" 邻接");
 		}
 		return count == 0 ? "无" : sb.toString();
 	}
 
-	private static String visibleHeaps(Level level, int width) {
+	public static String visibleHeaps(Level level, int width) {
 		if (level.heaps == null) return "无";
 		StringBuilder sb = new StringBuilder();
 		int count = 0;
 		for (IntMap.Entry<Heap> entry : level.heaps.entries()) {
 			int cell = entry.key;
 			Heap heap = entry.value;
-			if (heap == null || heap.isEmpty() || !level.heroFOV[cell]) continue;
+			if (heap == null || (heap.hidden || heap.isEmpty()) || !level.heroFOV[cell]) continue;
 			if (count++ >= MAX_HEAPS) break;
-			Item top = heap.peek();
 			if (sb.length() > 0) sb.append(' ');
 			sb.append('(').append(cell % width).append(',').append(cell / width).append(')')
-					.append(top == null ? "物品" : top.name());
-			if (heap.size() > 1) sb.append("×").append(heap.size());
+					.append(heap.title());
 		}
 		return count == 0 ? "无" : sb.toString();
 	}
 
-	private static String exits(Level level, int width) {
+	public static String exits(Level level, int width) {
 		if (level.transitions == null) return "无";
 		StringBuilder sb = new StringBuilder();
 		for (LevelTransition transition : level.transitions) {
@@ -136,19 +144,14 @@ public final class PlayerView {
 		return sb.length() == 0 ? "无" : sb.toString();
 	}
 
-	private static String frontier(Level level, int width) {
+	public static String frontier(Level level, int width) {
 		StringBuilder sb = new StringBuilder();
 		int count = 0;
 		for (int cell = 0; cell < level.length() && count < MAX_FRONTIER; cell++) {
-			if (level.visited[cell] || !level.passable[cell]) continue;
-			boolean nextToVisited = false;
-			int x = cell % width;
-			int y = cell / width;
-			if (x > 0 && level.visited[cell - 1]) nextToVisited = true;
-			else if (x < width - 1 && level.visited[cell + 1]) nextToVisited = true;
-			else if (y > 0 && level.visited[cell - width]) nextToVisited = true;
-			else if (y < level.height() - 1 && level.visited[cell + width]) nextToVisited = true;
-			if (!nextToVisited) continue;
+			if (!known(level, cell) || !level.passable[cell]) continue;
+			int x = cell % width, y = cell / width;
+			if ((x == 0 || known(level, cell - 1)) && (x == width - 1 || known(level, cell + 1))
+					&& (y == 0 || known(level, cell - width)) && (y == level.height() - 1 || known(level, cell + width))) continue;
 			if (sb.length() > 0) sb.append(' ');
 			sb.append('(').append(cell % width).append(',').append(cell / width).append(')');
 			count++;
@@ -189,19 +192,23 @@ public final class PlayerView {
 		return level.visited[cell] || level.mapped[cell];
 	}
 
-	private static char tile(Hero hero, Level level, int cell) {
+	public static char tile(Hero hero, Level level, int cell) {
 		if (cell == hero.pos) return '@';
-		if (!known(level, cell)) return ' ';
+		if (!known(level, cell) && !level.heroFOV[cell]) return ' ';
 		if (level.heroFOV[cell]) {
 			if (level.heaps != null && level.heaps.get(cell) != null && !level.heaps.get(cell).isEmpty()) {
 				return '!';
 			}
 			for (Mob mob : level.mobs) {
-				if (mob.isAlive() && mob.pos == cell) return 'E';
+				if (mob.pos == cell && visibleEnemy(hero, level, mob)) {
+					return mob.alignment == Char.Alignment.NEUTRAL ? '!' : 'E';
+				}
 			}
 		}
 		int terrain = level.map[cell];
 		switch (terrain) {
+			case Terrain.TRAP: return '^';
+			case Terrain.CHASM: return '_';
 			case Terrain.DOOR:
 			case Terrain.OPEN_DOOR:
 			case Terrain.LOCKED_DOOR:
@@ -234,11 +241,8 @@ public final class PlayerView {
 			sb.append(index++).append('=').append(item.name());
 			if (item.quantity() > 1) sb.append('×').append(item.quantity());
 			if (item.isEquipped(hero)) sb.append("(已装备)");
-			if (item.cursed) sb.append("(诅咒)");
-			//没鉴定就只给名字，和玩家看背包的信息量一致
-			if (item.isIdentified()) {
-				sb.append("：").append(shortDesc(item.desc()));
-			}
+			if (item.visiblyCursed()) sb.append("(诅咒)");
+			if (item.isIdentified()) sb.append("：").append(shortDesc(item.desc()));
 			sb.append('\n');
 		}
 		return sb.length() == 0 ? "空" : sb.toString().trim();

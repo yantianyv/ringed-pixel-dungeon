@@ -242,7 +242,7 @@ public class WndBlacksmith extends Window {
 
 	}
 
-	protected static class WndReforge extends Window {
+	public static class WndReforge extends Window {
 
 		private static final int WIDTH		= 120;
 

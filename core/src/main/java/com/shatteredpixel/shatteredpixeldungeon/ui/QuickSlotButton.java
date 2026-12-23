@@ -296,6 +296,10 @@ public class QuickSlotButton extends Button {
         }
     }
 
+    public static Button quickAction(int index) {
+        return instance[index] != null && instance[index].active ? instance[index].slot : null;
+    }
+
     private static Item select(int slotNum) {
         return Dungeon.quickslot.getItem(slotNum);
     }

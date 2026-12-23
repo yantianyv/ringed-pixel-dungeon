@@ -9,11 +9,13 @@ import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 模型服务商的两种只读调用：列模型、发一条最小对话验证连通。
+ * 模型列表、连通性测试与托管决策。
  *
  * 请求跑在 libGDX 的网络上，回调落在渲染线程，调用方可以直接改界面。
  */
@@ -49,10 +51,18 @@ public final class AiApi {
 
 	public static void listModels(AiProvider provider, String baseUrl, String apiKey,
 			ModelsCallback callback) {
+		if (!provider.hasRemoteModels()) {
+			List<String> ids = provider.presetModels();
+			onRender(() -> {
+				if (ids.isEmpty()) callback.onFailure("missing model list");
+				else callback.onModels(ids);
+			});
+			return;
+		}
 		if (missingConfig(provider, baseUrl, apiKey, callback)) return;
 
 		Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.GET);
-		request.setUrl(provider.modelsUrl(baseUrl));
+		request.setUrl(provider.modelsUrl(baseUrl, apiKey));
 		applyHeaders(request, provider, apiKey);
 
 		send(request, new Net.HttpResponseListener() {
@@ -66,7 +76,7 @@ public final class AiApi {
 				}
 				List<String> ids;
 				try {
-					ids = parseModels(response.getResultAsString());
+					ids = parseModels(provider, response.getResultAsString());
 				} catch (Exception e) {
 					onRender(() -> callback.onFailure(e.getClass().getSimpleName()));
 					return;
@@ -104,7 +114,7 @@ public final class AiApi {
 		}
 
 		Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.POST);
-		request.setUrl(provider.chatUrl(baseUrl));
+		request.setUrl(provider.chatUrl(baseUrl, apiKey));
 		applyHeaders(request, provider, apiKey);
 		request.setHeader("Content-Type", "application/json");
 		request.setContent(provider.testBody(model));
@@ -138,7 +148,7 @@ public final class AiApi {
 	public static void complete(String system, String user, String imageDataUrl, TextCallback callback) {
 		AiProvider provider = AiProvider.from(SPDSettings.aiProvider());
 		complete(provider, SPDSettings.aiBaseUrl(), SPDSettings.aiApiKey(), SPDSettings.aiModel(),
-				system, user, 2048, "low", imageDataUrl, callback);
+				system, user, 2048, SPDSettings.aiReasoningFor(provider.id()), imageDataUrl, callback);
 	}
 
 	public static void complete(AiProvider provider, String baseUrl, String apiKey, String model,
@@ -161,45 +171,51 @@ public final class AiApi {
 		}
 
 		Net.HttpRequest request = new Net.HttpRequest(Net.HttpMethods.POST);
-		request.setUrl(provider.chatUrl(baseUrl));
+		request.setUrl(provider.chatUrl(baseUrl, apiKey));
 		applyHeaders(request, provider, apiKey);
 		request.setHeader("Content-Type", "application/json");
 		request.setContent(provider.chatBody(model, system, user, maxTokens, reasoningEffort, imageDataUrl));
 
+		final long started = System.nanoTime();
+		final Usage usage = Usage.current();
 		send(request, new Net.HttpResponseListener() {
+			private final AtomicBoolean finished = new AtomicBoolean();
 
-			@Override
-			public void handleHttpResponse(Net.HttpResponse response) {
-				int status = response.getStatus().getStatusCode();
-				if (status < 200 || status >= 300) {
-					onRender(() -> callback.onFailure("HTTP " + status));
-					return;
-				}
-				String text;
+			@Override public void handleHttpResponse(Net.HttpResponse response) {
+				if (!finished.compareAndSet(false, true)) return;
+				JsonValue root = null;
+				String text = null;
+				String error = null;
 				try {
-					text = parseText(provider, response.getResultAsString());
-				} catch (Exception e) {
-					onRender(() -> callback.onFailure(e.getClass().getSimpleName()));
-					return;
+					int status = response.getStatus().getStatusCode();
+					if (status < 200 || status >= 300) {
+						error = "HTTP " + status;
+					} else {
+						String body = response.getResultAsString();
+						root = new JsonReader().parse(body);
+						text = parseText(provider, root);
+						if (text == null || text.trim().isEmpty()) {
+							error = body.contains("\"length\"") ? "reply truncated" : "empty reply";
+						}
+					}
+				} catch (RuntimeException e) {
+					error = e.getClass().getSimpleName();
 				}
-				if (text == null || text.trim().isEmpty()) {
-					String reason = response.getResultAsString().contains("\"length\"")
-							? "reply truncated (finish_reason=length)" : "empty reply";
-					onRender(() -> callback.onFailure(reason));
-				} else {
-					String reply = text.trim();
-					onRender(() -> callback.onText(reply));
-				}
+				completeRequest(root, text, error);
 			}
 
-			@Override
-			public void failed(Throwable t) {
-				onRender(() -> callback.onFailure(message(t)));
+			private void completeRequest(JsonValue root, String text, String error) {
+				usage.record(started, provider.dialect(), root, error != null);
+				if (error == null) onRender(() -> callback.onText(text.trim()));
+				else onRender(() -> callback.onFailure(error));
 			}
 
-			@Override
-			public void cancelled() {
-				onRender(() -> callback.onFailure("cancelled"));
+			@Override public void failed(Throwable t) {
+				if (finished.compareAndSet(false, true)) completeRequest(null, null, message(t));
+			}
+
+			@Override public void cancelled() {
+				if (finished.compareAndSet(false, true)) completeRequest(null, null, "cancelled");
 			}
 		});
 	}
@@ -234,6 +250,7 @@ public final class AiApi {
 	 * 得到的字形画不出来（表现为文字漏字）。一律排回渲染线程再交给调用方。
 	 */
 	private static void onRender(Runnable action) {
+		if (Gdx.app == null) { action.run(); return; }
 		ShatteredPixelDungeon.runOnRenderThread(action::run);
 	}
 
@@ -241,8 +258,8 @@ public final class AiApi {
 		return t == null || t.getMessage() == null ? "connection failed" : t.getMessage();
 	}
 
-	private static String parseText(AiProvider provider, String body) {
-		JsonValue root = new JsonReader().parse(body);
+	private static String parseText(AiProvider provider, JsonValue root) {
+		if (root == null) return null;
 		if (provider.dialect() == AiProvider.Dialect.ANTHROPIC) {
 			JsonValue content = root.get("content");
 			if (content == null) return null;
@@ -258,17 +275,36 @@ public final class AiApi {
 		return message == null ? null : message.getString("content", null);
 	}
 
-	private static List<String> parseModels(String body) {
+	private static List<String> parseModels(AiProvider provider, String body) {
 		List<String> ids = new ArrayList<>();
+		Map<String, List<String>> efforts = new HashMap<>();
 		JsonValue root = new JsonReader().parse(body);
 		JsonValue data = root.get("data");
 		if (data == null) return ids;
 		for (JsonValue entry = data.child; entry != null; entry = entry.next) {
 			//数组元素多是对象，个别服务商直接给字符串
 			String id = entry.isString() ? entry.asString() : entry.getString("id", null);
-			if (id != null && !id.isEmpty() && !ids.contains(id)) ids.add(id);
+			if (id == null || id.isEmpty()) continue;
+			if (!ids.contains(id)) ids.add(id);
+			if (!entry.isObject()) continue;
+			List<String> values = new ArrayList<>();
+			JsonValue reasoning = entry.get("reasoning");
+			if (reasoning != null && reasoning.isObject()) {
+				JsonValue supported = reasoning.get("supported");
+				if (supported == null || supported.asBoolean()) {
+					JsonValue list = reasoning.get("efforts");
+					if (list != null && list.isArray()) {
+						for (JsonValue value = list.child; value != null; value = value.next) {
+							if (value.isString() && !values.contains(value.asString())) values.add(value.asString());
+						}
+					}
+				}
+			}
+			// 已知模型即使不支持思考也记空列表，避免回退启发式误发参数
+			efforts.put(id, values);
 		}
 		Collections.sort(ids);
+		provider.cacheModelEfforts(efforts);
 		return ids;
 	}
 

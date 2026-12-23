@@ -92,6 +92,10 @@ public class Group extends Gizmo {
 		super.kill();
 	}
 	
+	public synchronized Gizmo[] childrenSnapshot() {
+		return members == null ? new Gizmo[0] : members.toArray(new Gizmo[0]);
+	}
+
 	public synchronized int indexOf( Gizmo g ) {
 		return members.indexOf( g );
 	}

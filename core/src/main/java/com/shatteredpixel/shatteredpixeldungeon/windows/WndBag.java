@@ -76,6 +76,9 @@ public class WndBag extends WndTabbed {
 
     private ItemSelector selector;
 
+    // AI 托管：只读钩子，标识这个窗口当前显示的容器，不改变窗口行为。
+    private Bag shownBag;
+
     private int nCols;
     private int nRows;
 
@@ -104,6 +107,7 @@ public class WndBag extends WndTabbed {
         this.selector = selector;
 
         lastBag = bag;
+        shownBag = bag;
 
         slotWidth = PixelScene.landscape() ? SLOT_WIDTH_L : SLOT_WIDTH_P;
         slotHeight = PixelScene.landscape() ? SLOT_HEIGHT_L : SLOT_HEIGHT_P;
@@ -146,6 +150,14 @@ public class WndBag extends WndTabbed {
 
     public ItemSelector getSelector() {
         return selector;
+    }
+
+    public Bag getBag() {
+        return shownBag;
+    }
+
+    public static Bag tabBag(com.shatteredpixel.shatteredpixeldungeon.ui.Button button) {
+        return button instanceof BagTab && !((BagTab) button).selected ? ((BagTab) button).bag : null;
     }
 
     public static WndBag lastBag(ItemSelector selector) {

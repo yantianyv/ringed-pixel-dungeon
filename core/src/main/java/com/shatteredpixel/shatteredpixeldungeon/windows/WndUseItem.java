@@ -47,6 +47,13 @@ public class WndUseItem extends WndInfoItem {
 
 	public Window owner;
 	public Item item;
+	public RedButton primaryAction;
+	// AI 托管：只读钩子，按动作名取本次窗口真正生成的那个按钮，不改变窗口行为。
+	private final java.util.HashMap<String, RedButton> actionButtons = new java.util.HashMap<>();
+
+	public RedButton actionButton(String action) {
+		return action == null ? null : actionButtons.get(action);
+	}
 
 	public WndUseItem(final Window owner, final Item item) {
 
@@ -86,9 +93,11 @@ public class WndUseItem extends WndInfoItem {
 				};
 				btn.setSize(btn.reqWidth(), BUTTON_HEIGHT);
 				buttons.add(btn);
+				actionButtons.put(action, btn);
 				add(btn);
 
 				if (action.equals(item.defaultAction())) {
+					primaryAction = btn;
 					btn.textColor(TITLE_COLOR);
 				}
 

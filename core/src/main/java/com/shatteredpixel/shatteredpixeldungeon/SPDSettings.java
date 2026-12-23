@@ -344,27 +344,67 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static void aiBaseUrl( String value ){
-		put(KEY_AI_BASE_URL, value == null ? "" : value.trim());
+		put(KEY_AI_BASE_URL + "_" + aiProvider(), value == null ? "" : value.trim());
 	}
 
 	public static String aiBaseUrl(){
-		return getString(KEY_AI_BASE_URL, "", 300);
+		return aiBaseUrlFor(aiProvider());
+	}
+
+	public static String aiBaseUrlFor( String providerId ){
+		return providerSetting(KEY_AI_BASE_URL, providerId, 300);
 	}
 
 	public static void aiModel( String value ){
-		put(KEY_AI_MODEL, value == null ? "" : value);
+		put(KEY_AI_MODEL + "_" + aiProvider(), value == null ? "" : value);
 	}
 
 	public static String aiModel(){
-		return getString(KEY_AI_MODEL, "", 120);
+		return aiModelFor(aiProvider());
+	}
+
+	public static String aiModelFor( String providerId ){
+		return providerSetting(KEY_AI_MODEL, providerId, 120);
 	}
 
 	public static void aiApiKey( String value ){
-		put(KEY_AI_API_KEY, value == null ? "" : value);
+		put(KEY_AI_API_KEY + "_" + aiProvider(), value == null ? "" : value);
 	}
 
 	public static String aiApiKey(){
-		return getString(KEY_AI_API_KEY, "", 512);
+		return aiApiKeyFor(aiProvider());
+	}
+
+	public static String aiApiKeyFor( String providerId ){
+		return providerSetting(KEY_AI_API_KEY, providerId, 512);
+	}
+
+	public static final String KEY_AI_REASONING = "ai_reasoning";
+
+	public static void aiReasoning( String value ){
+		put(KEY_AI_REASONING + "_" + aiProvider(), value == null ? "auto" : value);
+	}
+
+	public static String aiReasoning(){
+		return aiReasoningFor(aiProvider());
+	}
+
+	public static String aiReasoningFor( String providerId ){
+		String key = KEY_AI_REASONING + "_" + providerId;
+		return contains(key) ? getString(key, "auto", 16) : "auto";
+	}
+
+	/** 每项配置按供应商分开存；首次读到旧版单槽值时归当前供应商，之后不再泄漏给其他供应商。 */
+	private static String providerSetting( String baseKey, String providerId, int maxLength ){
+		String key = baseKey + "_" + providerId;
+		if (contains(key)) return getString(key, "", maxLength);
+		if (providerId.equals(aiProvider()) && contains(baseKey)){
+			String legacy = getString(baseKey, "", maxLength);
+			put(key, legacy);
+			put(baseKey, "");
+			return legacy;
+		}
+		return "";
 	}
 
 	public static final String KEY_AI_AUTOPLAY_BUTTON = "ai_autoplay_button";

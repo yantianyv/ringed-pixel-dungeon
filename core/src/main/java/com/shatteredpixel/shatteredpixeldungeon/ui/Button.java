@@ -177,11 +177,21 @@ public class Button extends Component {
 	protected void onPointerDown() {}
 	protected void onPointerUp() {}
 	protected void onClick() {} //left click, default key type
+
+	// AI 托管：已启用的可见按钮走与左键相同的 onClick 处理，不模拟指针
+	public boolean aiClick() {
+		if (!visible || !active || parent == null) return false;
+		onClick();
+		return true;
+	}
+
 	protected void onRightClick() {}
 	protected void onMiddleClick() {}
 	protected boolean onLongClick() {
 		return false;
 	}
+
+	public String aiTooltip() { return hoverText(); }
 
 	protected String hoverText() {
 		return null;

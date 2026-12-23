@@ -129,7 +129,11 @@ public class PointerEvent {
 		lastHoverPos.set(pos);
 	}
 	
+	private static volatile long presses;
+	public static long presses() { return presses; }
+
 	public static synchronized void addPointerEvent( PointerEvent event ){
+		if (event.type == Type.DOWN) presses++;
 		pointerEvents.add( event );
 	}
 

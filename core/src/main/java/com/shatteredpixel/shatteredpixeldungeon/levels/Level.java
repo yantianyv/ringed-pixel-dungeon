@@ -52,6 +52,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.RevealedArea;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Shadows;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.ai.Autoplay;
+import com.shatteredpixel.shatteredpixeldungeon.ai.ui.Exploration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
@@ -609,7 +611,7 @@ public abstract class Level implements Bundlable {
 
     //returns true if we immediately transition, false otherwise
     public boolean activateTransition(Hero hero, LevelTransition transition) {
-        if (locked) {
+        if (locked || (Autoplay.active() && Exploration.blockDescent(transition.cell()))) {
             return false;
         }
 

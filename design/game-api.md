@@ -53,11 +53,6 @@ hero("mycommand", (hero, command) -> {
 ## 现状
 
 - PLAYER 级（`api/PlayerActions`，正式包与调试包都注册）：`state` 玩家可见视图（含已探索地图的字符画）；`go <x> <y>` 纯移动；`attack <x> <y>` 攻击该格敌人；`pickup [x y]` 拾取（缺省脚下）；`open <x> <y>` 开箱子/锁门；`descend [x y]` / `ascend [x y]` 上下楼（缺省脚下楼梯）；`rest` 休息到被打断、`wait` 空过、`search` 搜寻；`use <n>` 使用或装备、`throw <n> <x> <y>` 投掷、`drop <n>` 丢弃。语义命令与 `go` 共用 `Hero.handle` 分发，但先校验目标类型，攻击不会变成拾取。一条命令只推进一个回合段，动作完成判定靠 `Hero.ready`。
-- DeepSeek 走思考模式：`thinking:{type:enabled}` + `reasoning_effort:low`，`max_tokens=2048`（思考链占输出额度，512 会被吃光导致 content 为空）。现行模型名 `deepseek-flash` / `deepseek-v4-pro`（2026-12 官方文档）。
-- 视觉输入：`ai/ViewCapture` 抓当前帧缩到 768 宽，PNG base64 以 `image_url` 随 user 消息发送（仅 `deepseek-flash` 支持，图片 token 1024 封顶）。截图用于识别房间类型与物品图标，坐标仍以文字局面为准。请求被拒时自动降级为纯文本且不再重试（`Autoplay.vision`）。
 - DEBUG 级：56 条命令，覆盖场景/存档/跨层、角色状态、战斗与怪物、骇客终端、物品背包、地图图层与任务。
 - 外部通道：`127.0.0.1:8399`，`GET /state` 与 `POST /cmd`（每行一条命令），仅调试构建监听，未做鉴权——同机其它应用理论上可连，正式化之前需要 token。
-- 游戏内的消费者是托管模式（`ai/Autoplay`），它只下发 PLAYER 级命令。
-- 托管的每次请求带三段上下文：最近 10 条「命令 → 结果」（`history`）、最近 8 条游戏日志（`GLog.update` 监听，`events`）、`PlayerView` 当前局面。命令成功时结果里附上它引发的新事件，让模型看到因果而不是一个空的成功。
-- 执行前本地预校验：物品编号越界、坐标出图直接回错不执行；`go` 到未探索/贴墙格不拦（探路是合法操作）。
-- 重复判定只看「同一命令且原地不动」：连续 4 次交还操作，第 2 次起结果里附「位置没有变化」警告；追击同一敌人位置在变，不误判。解析失败、校验失败、执行失败共用 5 次连续失败上限。
+- 游戏内 [AI 托管](ai-autoplay.md) 只共享玩家视图，不再解析或派发命令表中的命令。每个决策点由顶层窗口或当前选格器提供可操作项，模型只选本次编号或地格，常规请求不附截图。

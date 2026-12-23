@@ -137,6 +137,9 @@ public class WndClericSpells extends Window {
 
 		NinePatch bg;
 
+		public boolean selectable() { return info || tome.canCast(Dungeon.hero, spell); }
+		public String spellName() { return spell.name(); }
+
 		public SpellButton(ClericSpell spell, HolyTome tome, boolean info){
 			super(new HeroIcon(spell));
 

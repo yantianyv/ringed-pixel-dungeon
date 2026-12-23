@@ -57,7 +57,11 @@ public class KeyEvent {
 	//Accumulated key events
 	private static ArrayList<KeyEvent> keyEvents = new ArrayList<>();
 	
+	private static volatile long presses;
+	public static long presses() { return presses; }
+
 	public static synchronized void addKeyEvent( KeyEvent event ){
+		if (event.pressed) presses++;
 		keyEvents.add( event );
 	}
 	

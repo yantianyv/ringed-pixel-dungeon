@@ -735,6 +735,11 @@ public class Toolbar extends Component {
 
     }
 
+    public static void rest() { instance.btnWait.onLongClick(); }
+    public static void search() { instance.btnSearch.onLongClick(); }
+    public static Button waitButton() { return instance.btnWait; }
+    public static Button examineButton() { return instance.btnSearch; }
+
     public static void updateLayout() {
         if (instance != null) {
             instance.layout();

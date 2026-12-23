@@ -35,6 +35,7 @@ import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.ai.Autoplay;
+import com.shatteredpixel.shatteredpixeldungeon.ai.ui.Exploration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
@@ -1678,7 +1679,12 @@ public class GameScene extends PixelScene {
 		}
 	}
 	
+	public static CellSelector.Listener targeting() {
+		return cellSelector.listener == defaultCellListener ? null : cellSelector.listener;
+	}
+
 	public static void handleCell( int cell ) {
+		if (Autoplay.active() && targeting() == null && Exploration.blockDescent(cell)) return;
 		cellSelector.select( cell, PointerEvent.LEFT );
 	}
 	
@@ -1708,7 +1714,7 @@ public class GameScene extends PixelScene {
 
         if (scene != null) {
             //TODO can the inventory pane work in these cases? bad to fallback to mobile window
-            if (scene.inventory != null && scene.inventory.visible && !showingWindow()) {
+            if (!Autoplay.active() && scene.inventory != null && scene.inventory.visible && !showingWindow()) {
                 scene.inventory.setSelector(listener);
                 return null;
             } else {
